@@ -48,7 +48,10 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {}
+      "router": {},
+      "eas": {
+        "projectId": "e62e3ed3-10d4-4a9d-861c-68bda6a748b8"
+      }
     },
     "owner": "nazar.ostro"
   }
