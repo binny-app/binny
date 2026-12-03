@@ -41,6 +41,21 @@ export const common = StyleSheet.create({
   },
   btnSecondaryText: { fontSize: 16, color: '#000' },
 
+  // Option picker rows (Nudge's nudge-type rows)
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
+    borderRadius: 12,
+  },
+  optionRowActive: { borderColor: '#000' },
+  optionEmoji: { fontSize: 24, marginRight: 14 },
+  optionLabel: { flex: 1, fontSize: 15, color: '#000' },
+  optionLabelActive: { fontWeight: '500' },
+
 
 
   // Success / confirmation screens

@@ -11,3 +11,6 @@ export interface Schedule {
 }
 
 export const SLOT_COUNT = 6;
+
+export const KIND_EMOJI: Record<BinKind, string> = { garbage: '🗑️', recycling: '♻️' };
+export const KIND_LABEL: Record<BinKind, string> = { garbage: 'Garbage', recycling: 'Recycling' };
