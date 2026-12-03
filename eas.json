@@ -27,7 +27,8 @@
     "production": {
       "ios": {
         "appleId": "nazar.ostro@gmail.com",
-                "appleTeamId": "Q68FPA8427"
+        "ascAppId": "6842647527",
+        "appleTeamId": "Q68FPA8427"
       }
     }
   }
