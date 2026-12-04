@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { MagnifyingGlass } from '../src/components/icons';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { TopBar } from '../src/components/ui';
 import { AREAS } from '../src/data/areas';
 import { useTheme } from '../src/theme';
@@ -30,7 +30,7 @@ export default function Areas() {
               In these areas Binny follows the city's pickup calendar and reminds you automatically.
             </Text>
             <View style={[styles.search, { backgroundColor: t.surface }]}>
-              <Ionicons name="search" size={18} color={t.textSecondary} />
+              <MagnifyingGlass size={19} weight="bold" color={t.textSecondary} />
               <TextInput
                 value={q}
                 onChangeText={setQ}

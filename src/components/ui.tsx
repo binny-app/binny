@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react';
+import type { ComponentType } from 'react';
+import { CaretLeft, X, type IconProps } from './icons';
 import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight } from 'react-native-reanimated';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../theme';
 import { PixelBin } from './PixelBin';
 
-type IconName = keyof typeof Ionicons.glyphMap;
 
 /** A line icon that sits inside a sentence, like "Set your ☀ wake-up". */
-export function InlineIcon({ name, size = 30 }: { name: IconName; size?: number }) {
+export function InlineIcon({ icon: Icon, size = 30 }: { icon: ComponentType<IconProps>; size?: number }) {
   const t = useTheme();
-  return <Ionicons name={name} size={size} color={t.text} />;
+  return <Icon size={size} color={t.text} weight="regular" />;
 }
 
 /** Big pale (dark mode) / black (light mode) bottom button. */
@@ -86,7 +86,7 @@ export function TopBar({ onBack, onSkip, backLabel, backIcon = 'back' }: {
       {onBack ? (
         <TouchableOpacity style={styles.back} onPress={onBack} hitSlop={12}>
           <View style={[styles.backCircle, { backgroundColor: t.pill }]}>
-            <Ionicons name={backIcon === 'close' ? 'close' : 'chevron-back'} size={14} color={t.textSecondary} />
+            {backIcon === 'close' ? <X size={13} weight="bold" color={t.textSecondary} /> : <CaretLeft size={13} weight="bold" color={t.textSecondary} />}
           </View>
           <Text style={[styles.topText, { color: t.textSecondary }]}>{label}</Text>
         </TouchableOpacity>

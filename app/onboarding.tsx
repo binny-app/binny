@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Alarm, Bell, Trash } from '../src/components/icons';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -118,7 +119,7 @@ export default function Onboarding() {
           step={stepNo('custom')}
           onBack={back}
           onSkip={finish}
-          title={<Text>How does your <InlineIcon name="trash-outline" /> garbage get picked up?</Text>}
+          title={<Text>How does your <InlineIcon icon={Trash} /> garbage get picked up?</Text>}
           button={
             <BigButton
               label={isCompleteCustom(custom) ? 'Continue' : 'Skip'}
@@ -140,7 +141,7 @@ export default function Onboarding() {
           step={stepNo('reminder')}
           onBack={back}
           onSkip={finish}
-          title={<Text>When should we <InlineIcon name="alarm-outline" /> remind you?</Text>}
+          title={<Text>When should we <InlineIcon icon={Alarm} /> remind you?</Text>}
           button={<BigButton label="Continue" onPress={() => nextAfter('reminder')} />}
         >
           <View style={{ marginTop: 10 }}>
@@ -158,7 +159,7 @@ export default function Onboarding() {
           step={stepNo('notifications')}
           onBack={back}
           onSkip={finish}
-          title={<Text>Enable <InlineIcon name="notifications-outline" /> notifications so you never miss bin day</Text>}
+          title={<Text>Enable <InlineIcon icon={Bell} /> notifications so you never miss bin day</Text>}
           button={<BigButton label="Next" onPress={async () => { await ensurePermission(); nextAfter('notifications'); }} />}
         />
       );

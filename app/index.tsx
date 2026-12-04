@@ -13,10 +13,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { ArrowLeft, Bell, BellSlash, CalendarDots, CaretRight, Nut, Plus } from '../src/components/icons';
+import { RollingText } from '../src/components/RollingText';
 import * as Haptics from 'expo-haptics';
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
-import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight } from 'react-native-reanimated';
+import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { useSlots } from '../src/store/useSlots';
 import { overrideKey, useSettings } from '../src/store/useSettings';
 import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
@@ -135,16 +136,19 @@ function Today() {
       {/* Big date */}
       <TouchableOpacity style={styles.dateRow} activeOpacity={0.8} onPress={() => select(todayISO)}>
         <View style={styles.bigDateWrap}>
-          <Text style={[styles.bigDate, { color: t.text }]}>{String(sel.getDate()).padStart(2, '0')}</Text>
-          <View style={[styles.dot, { backgroundColor: t.accent }]} />
+          <RollingText text={String(sel.getDate()).padStart(2, '0')} style={[styles.bigDate, { color: t.text }]} distance={40} />
+          {selected === todayISO && (
+            <Animated.View entering={ZoomIn.duration(260)} exiting={ZoomOut.duration(200)} style={[styles.dot, { backgroundColor: t.accent }]} />
+          )}
         </View>
         <View style={styles.dateRight}>
-          <Text style={[styles.weekday, { color: t.textSecondary }]}>
-            {sel.toLocaleDateString(undefined, { weekday: 'long' })}
-          </Text>
-          <Text style={[styles.monthDay, { color: t.textTertiary }]}>
-            {sel.toLocaleDateString(undefined, { month: 'long' })} {String(sel.getDate()).padStart(2, '0')}
-          </Text>
+          <RollingText text={sel.toLocaleDateString(undefined, { weekday: 'long' })} style={[styles.weekday, { color: t.textSecondary }]} />
+          <View style={{ marginTop: 2 }}>
+            <RollingText
+              text={`${sel.toLocaleDateString(undefined, { month: 'long' })} ${String(sel.getDate()).padStart(2, '0')}`}
+              style={[styles.monthDay, { color: t.textTertiary }]}
+            />
+          </View>
         </View>
       </TouchableOpacity>
 
@@ -219,12 +223,11 @@ function Today() {
               </View>
               <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
               {overrides[overrideKey(schedule.id, selected)] && (
-                <Ionicons
-                  name={overrides[overrideKey(schedule.id, selected)] === 'off' ? 'notifications-off-outline' : 'notifications-outline'}
-                  size={16}
-                  color={t.textSecondary}
-                  style={{ marginRight: 8 }}
-                />
+                <View style={{ marginRight: 8 }}>
+                  {overrides[overrideKey(schedule.id, selected)] === 'off'
+                    ? <BellSlash size={17} color={t.textSecondary} />
+                    : <Bell size={17} color={t.textSecondary} />}
+                </View>
               )}
               {selected === todayISO ? (
                 <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
@@ -259,13 +262,26 @@ function Today() {
       {/* Floating buttons */}
       <View style={[styles.dock, { bottom: insets.bottom + 10 }]}>
         <TouchableOpacity style={[styles.round, { backgroundColor: t.surface }]} onPress={() => router.push('/settings')} activeOpacity={0.8}>
-          <Ionicons name="settings-sharp" size={24} color={t.textSecondary} />
+          <Nut size={26} weight="fill" color={t.textSecondary} />
         </TouchableOpacity>
         <TouchableOpacity style={[styles.plus, { backgroundColor: t.surface }]} onPress={addBin} activeOpacity={0.8}>
-          <Ionicons name="add" size={32} color={t.textSecondary} />
+          <Plus size={28} weight="bold" color={t.textSecondary} />
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.round, { backgroundColor: t.surface }]} onPress={() => router.push('/upcoming')} activeOpacity={0.8}>
-          <Ionicons name="calendar-clear-outline" size={23} color={t.textSecondary} />
+        {/* Calendar on today; once you've moved off today it becomes "back to today". */}
+        <TouchableOpacity
+          style={[styles.round, { backgroundColor: t.surface }]}
+          onPress={() => (selected === todayISO ? router.push('/upcoming') : select(todayISO))}
+          activeOpacity={0.8}
+        >
+          {selected === todayISO ? (
+            <Animated.View key="cal" entering={ZoomIn.duration(220)}>
+              <CalendarDots size={26} weight="bold" color={t.textSecondary} />
+            </Animated.View>
+          ) : (
+            <Animated.View key="back" entering={ZoomIn.duration(220)}>
+              <ArrowLeft size={26} weight="bold" color={t.textSecondary} />
+            </Animated.View>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -318,7 +334,7 @@ function QuietDay({ selected, todayISO, upcoming, onJump }: {
           </View>
           <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
           <Text style={[styles.rowRight, { color: t.textSecondary }]}>{dayLabel(next)}</Text>
-          <Ionicons name="chevron-forward" size={16} color={t.textTertiary} style={{ marginLeft: 6 }} />
+          <View style={{ marginLeft: 6 }}><CaretRight size={16} weight="bold" color={t.textTertiary} /></View>
         </TouchableOpacity>
       ))}
     </View>
@@ -343,7 +359,7 @@ const styles = StyleSheet.create({
   dot: { width: 24, height: 24, borderRadius: 12 },
   dateRight: { alignItems: 'flex-end' },
   weekday: { fontSize: 20, fontWeight: '600' },
-  monthDay: { fontSize: 20, fontWeight: '600', marginTop: 2 },
+  monthDay: { fontSize: 20, fontWeight: '600' },
   strip: { flexGrow: 0, marginBottom: 18 },
   week: { flexDirection: 'row' },
   dayClip: { flex: 1, overflow: 'hidden' },

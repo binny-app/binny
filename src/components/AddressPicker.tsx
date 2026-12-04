@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { MagnifyingGlass, MapPin } from './icons';
 import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { fullAddress, lookupZones, searchAddresses, type AddressHit, type ZoneResult } from '../services/cranbrook';
 import { useTheme } from '../theme';
@@ -95,7 +95,7 @@ export function AddressPicker({ value, onChange }: {
   return (
     <View style={{ marginTop: 22 }}>
       <View style={[styles.input, { backgroundColor: t.surface }]}>
-        <Ionicons name="search" size={18} color={t.textSecondary} />
+        <MagnifyingGlass size={19} weight="bold" color={t.textSecondary} />
         <TextInput
           value={text}
           onChangeText={edit}
@@ -119,7 +119,7 @@ export function AddressPicker({ value, onChange }: {
               activeOpacity={0.7}
               style={[styles.hit, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
             >
-              <Ionicons name="location-outline" size={18} color={t.textSecondary} />
+              <MapPin size={19} color={t.textSecondary} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.hitText, { color: t.text }]}>{h.label}</Text>
                 <Text style={[styles.hitSub, { color: t.textSecondary }]}>{h.locality}</Text>
