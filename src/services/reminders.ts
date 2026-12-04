@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { getSchedule, parseISODate } from '../data/schedules';
+import type { ReminderTime } from '../store/useSettings';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -10,8 +11,6 @@ Notifications.setNotificationHandler({
   }),
 });
 
-/** Evening-before reminder time (local). */
-const REMIND_HOUR = 19;
 /** iOS keeps at most 64 pending local notifications per app; stay under it. */
 const MAX_PENDING = 60;
 
@@ -27,8 +26,13 @@ export async function ensurePermission(): Promise<boolean> {
  * so it runs whenever slots change and each time the app comes to the foreground
  * (which tops the queue back up as old reminders fire).
  */
-export async function rescheduleAll(slotIds: (string | null)[]): Promise<void> {
+export async function rescheduleAll(
+  slotIds: (string | null)[],
+  remindersOn: boolean,
+  reminder: ReminderTime
+): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
+  if (!remindersOn) return;
 
   const now = Date.now();
   const upcoming: { at: Date; title: string; body: string }[] = [];
@@ -39,10 +43,14 @@ export async function rescheduleAll(slotIds: (string | null)[]): Promise<void> {
     const label = s.kind === 'garbage' ? 'Garbage' : 'Recycling';
     for (const day of s.dates) {
       const at = parseISODate(day);
-      at.setDate(at.getDate() - 1);
-      at.setHours(REMIND_HOUR, 0, 0, 0);
+      at.setDate(at.getDate() + reminder.dayOffset);
+      at.setHours(reminder.hour, 0, 0, 0);
       if (at.getTime() <= now) continue;
-      upcoming.push({ at, title: `${label} day tomorrow`, body: `Put your ${label.toLowerCase()} bin out tonight.` });
+      upcoming.push(
+        reminder.dayOffset === -1
+          ? { at, title: `${label} day tomorrow`, body: `Put your ${label.toLowerCase()} bin out tonight.` }
+          : { at, title: `${label} day today`, body: `Put your ${label.toLowerCase()} bin out this morning.` }
+      );
     }
   }
 

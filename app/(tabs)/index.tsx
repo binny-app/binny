@@ -3,28 +3,20 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
-import { PixelBin } from '../src/components/PixelBin';
-import { useSlots } from '../src/store/useSlots';
-import { getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
-import type { Schedule } from '../src/types';
-import { KIND_EMOJI, KIND_LABEL, SLOT_COUNT } from '../src/types';
+import { PixelBin } from '../../src/components/PixelBin';
+import { useSlots } from '../../src/store/useSlots';
+import { dayLabel, getSchedule, nextPickup } from '../../src/data/schedules';
+import type { Schedule } from '../../src/types';
+import { KIND_EMOJI, KIND_LABEL, SLOT_COUNT } from '../../src/types';
 
-// ─── Fixed layout constants (same as Nudge's home) ───────────────────────────
+// ─── Fixed layout constants (Nudge's home) ───────────────────────────
 const H_PAD = 24;
 const COL_GAP = 12;
 const ROW_GAP = 10;
+const TAB_BAR_H = 56;
 const HEADER_H = 116;
 const GRID_MT = 16;
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** "Today", "Tomorrow", or "Fri, Dec 4". */
-function dayLabel(iso: string): string {
-  const today = new Date();
-  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  if (iso === toISODate(today)) return 'Today';
-  if (iso === toISODate(tomorrow)) return 'Tomorrow';
-  return parseISODate(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
 
 function EmptyCard({ onPress, w, h }: { onPress: () => void; w: number; h: number }) {
   return (
@@ -61,8 +53,8 @@ export default function Home() {
   const router = useRouter();
   const { slots, removeSlot } = useSlots();
 
-  // ── Responsive card dimensions (Nudge's formula, no tab bar) ───────────────
-  const usable = sh - insets.top - insets.bottom;
+  // ── Responsive card dimensions (Nudge's formula) ───────────────────────────
+  const usable = sh - insets.top - TAB_BAR_H - insets.bottom;
   const gridH = usable - HEADER_H - GRID_MT;
   const rawCardH = (gridH - ROW_GAP * 2) / 3;
   const cardW = (sw - H_PAD * 2 - COL_GAP) / 2;

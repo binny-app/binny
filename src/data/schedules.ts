@@ -42,3 +42,11 @@ export function parseISODate(s: string): Date {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
+
+/** "Today", "Tomorrow", or "Fri, Dec 4". */
+export function dayLabel(iso: string, now = new Date()): string {
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (iso === toISODate(now)) return 'Today';
+  if (iso === toISODate(tomorrow)) return 'Tomorrow';
+  return parseISODate(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
