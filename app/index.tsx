@@ -262,7 +262,9 @@ function Today() {
       {/* Floating buttons */}
       <View style={[styles.dock, { bottom: insets.bottom + 10 }]}>
         <TouchableOpacity style={[styles.round, { backgroundColor: t.surface }]} onPress={() => router.push('/settings')} activeOpacity={0.8}>
-          <Nut size={26} weight="fill" color={t.textSecondary} />
+          <View style={{ transform: [{ rotate: '90deg' }] }}>
+            <Nut size={26} weight="fill" color={t.textSecondary} />
+          </View>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.plus, { backgroundColor: t.surface }]} onPress={addBin} activeOpacity={0.8}>
           <Plus size={28} weight="bold" color={t.textSecondary} />
