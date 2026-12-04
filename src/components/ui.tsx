@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight } from 'react-native-reanimated';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -103,9 +104,19 @@ export function TopBar({ onBack, onSkip, backLabel, backIcon = 'back' }: {
  * Joi-style step: top bar, empty space, then a small "Step N" label and a big sentence
  * near the bottom, optional content under it, and one big button at the very bottom.
  */
-export function StepScreen({ header, step, title, children, button, onBack, onSkip, centered, backIcon, backLabel, sheet }: {
+const PAGE_MS = 320;
+const pageEase = Easing.out(Easing.cubic);
+/** Joi-style page change: the whole page slides sideways; the top bar stays put. */
+const pageIn = (dir: 1 | -1) => (dir === 1 ? SlideInRight : SlideInLeft).duration(PAGE_MS).easing(pageEase);
+const pageOut = (dir: 1 | -1) => (dir === 1 ? SlideOutLeft : SlideOutRight).duration(PAGE_MS).easing(pageEase);
+
+export function StepScreen({ pageKey, direction = 1, header, step, title, children, button, onBack, onSkip, centered, backIcon, backLabel, sheet }: {
   /** Shown inside a slide-up panel: no status-bar spacing at the top. */
   sheet?: boolean;
+  /** Changing this slides the old page out and the new one in. */
+  pageKey?: string;
+  /** 1 = forward (slide left), -1 = back (slide right). */
+  direction?: 1 | -1;
   /** 'close' for slide-up panels. */
   backIcon?: 'back' | 'close';
   backLabel?: string;
@@ -126,6 +137,13 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
     <View style={[styles.flex, { backgroundColor: t.bg, paddingTop: sheet ? 8 : insets.top, paddingBottom: insets.bottom }]}>
       <TopBar onBack={onBack} onSkip={onSkip} backIcon={backIcon} backLabel={backLabel} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <View style={[styles.flex, styles.clip]}>
+        <Animated.View
+          key={pageKey}
+          entering={pageKey ? pageIn(direction) : undefined}
+          exiting={pageKey ? pageOut(direction) : undefined}
+          style={styles.page}
+        >
         <ScrollView
           style={styles.flex}
           contentContainerStyle={[styles.stepScroll, centered && styles.stepCentered]}
@@ -139,6 +157,8 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
           {children}
         </ScrollView>
         <View style={[styles.stepButton, { marginBottom: 16 }]}>{button}</View>
+        </Animated.View>
+        </View>
       </KeyboardAvoidingView>
     </View>
   );
@@ -199,6 +219,8 @@ const styles = StyleSheet.create({
   stepLabel: { fontSize: 16, fontWeight: '600', marginBottom: 10 },
   stepTitle: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.4 },
   stepButton: { paddingHorizontal: 30 },
+  clip: { overflow: 'hidden' },
+  page: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   linkWrap: { alignSelf: 'center', marginTop: 22 },
   link: { fontSize: 16, fontWeight: '500', textDecorationLine: 'underline' },
   mark: { backgroundColor: '#1A1A1A', borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },

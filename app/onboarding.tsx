@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AppMark, BigButton, InlineIcon, Link, StepScreen, ValueRow } from '../src/components/ui';
@@ -21,6 +21,7 @@ export default function Onboarding() {
 
   const [step, setStep] = useState<Step>('welcome');
   const [history, setHistory] = useState<Step[]>([]);
+  const [dir, setDir] = useState<1 | -1>(1);
   const [address, setAddress] = useState<AddressChoice | null>(null);
   const [custom, setCustomDraft] = useState<Partial<CustomPickup>>({});
 
@@ -29,10 +30,14 @@ export default function Onboarding() {
   const stepNo = (s: Step) => `Step ${flow.indexOf(s) + 1}`;
 
   function go(next: Step) {
+    Keyboard.dismiss();
+    setDir(1);
     setHistory((h) => [...h, step]);
     setStep(next);
   }
   function back() {
+    Keyboard.dismiss();
+    setDir(-1);
     setHistory((h) => {
       const prev = h[h.length - 1];
       if (prev) setStep(prev);
@@ -86,6 +91,8 @@ export default function Onboarding() {
     case 'welcome':
       screen = (
         <StepScreen
+          pageKey={step}
+          direction={dir}
           centered
           onSkip={finish}
           header={welcome}
@@ -98,6 +105,8 @@ export default function Onboarding() {
     case 'address':
       screen = (
         <StepScreen
+          pageKey={step}
+          direction={dir}
           step={stepNo('address')}
           onBack={back}
           onSkip={finish}
@@ -119,6 +128,8 @@ export default function Onboarding() {
     case 'custom':
       screen = (
         <StepScreen
+          pageKey={step}
+          direction={dir}
           step={stepNo('custom')}
           onBack={back}
           onSkip={finish}
@@ -139,6 +150,8 @@ export default function Onboarding() {
     case 'reminder':
       screen = (
         <StepScreen
+          pageKey={step}
+          direction={dir}
           step={stepNo('reminder')}
           onBack={back}
           onSkip={finish}
@@ -159,6 +172,8 @@ export default function Onboarding() {
     case 'notifications':
       screen = (
         <StepScreen
+          pageKey={step}
+          direction={dir}
           step={stepNo('notifications')}
           onBack={back}
           onSkip={finish}
@@ -171,6 +186,8 @@ export default function Onboarding() {
     default:
       screen = (
         <StepScreen
+          pageKey={step}
+          direction={dir}
           centered
           onBack={back}
           header={welcome}
