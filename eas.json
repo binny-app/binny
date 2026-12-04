@@ -1,7 +1,8 @@
 {
   "cli": {
     "version": ">= 15.0.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "remote",
+    "promptToConfigurePushNotifications": false
   },
   "build": {
     "development": {
@@ -28,7 +29,10 @@
       "ios": {
         "appleId": "naz.ostro@hotmail.com",
         "ascAppId": "6842647527",
-        "appleTeamId": "Q68FPA8427"
+        "appleTeamId": "Q68FPA8427",
+        "ascApiKeyPath": "/Users/nazar/.config/binny/asc-key.p8",
+        "ascApiKeyIssuerId": "7b105a2e-a6e8-47d9-9c98-1bd823c6cced",
+        "ascApiKeyId": "XC49K44Z27"
       }
     }
   }
