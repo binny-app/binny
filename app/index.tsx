@@ -13,17 +13,19 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Bell, BellSlash, CalendarDots, CaretRight, Nut, Plus } from '../src/components/icons';
+import { ArrowLeft, Bell, CalendarDots, Moon, Nut, Plus, Recycle, Trash } from '../src/components/icons';
+import { DottedLine } from '../src/components/DottedLine';
+import { buildDay, type DayItem } from '../src/data/day';
 import { RollingText } from '../src/components/RollingText';
 import * as Haptics from 'expo-haptics';
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { useSlots } from '../src/store/useSlots';
-import { overrideKey, useSettings } from '../src/store/useSettings';
+import { useSettings } from '../src/store/useSettings';
 import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
 import { useTheme } from '../src/theme';
-import { KIND_EMOJI, type Schedule } from '../src/types';
-import { binLabel } from '../src/data/custom';
+import type { Schedule } from '../src/types';
+import { binLabel, CUSTOM_ID } from '../src/data/custom';
 
 const H_PAD = 24;
 const PAGE_MS = 320;
@@ -75,8 +77,18 @@ function Today() {
   }, [slots, custom]);
 
   const sel = parseISODate(selected);
-  const dayBins = byDate.get(selected) ?? [];
-  const tomorrowISO = toISODate(addDays(new Date(), 1));
+  const reminder = useSettings((st) => st.reminder);
+  const remindersOn = useSettings((st) => st.remindersOn);
+  const now = new Date();
+  const dayItems = buildDay({
+    day: selected,
+    today: todayISO,
+    nowMinutes: now.getHours() * 60 + now.getMinutes(),
+    schedules: bins.map((b) => b.schedule),
+    reminder,
+    remindersOn,
+    overrides,
+  });
 
   function select(iso: string) {
     if (iso === selected) return;
@@ -208,51 +220,37 @@ function Today() {
             <Text style={[styles.emptyTitle, { color: t.text }]}>No bins yet</Text>
             <Text style={[styles.emptySub, { color: t.textSecondary }]}>Tap + to add your address.</Text>
           </View>
-        ) : dayBins.length > 0 ? (
-          dayBins.map(({ slot, schedule }, i) => (
-            <TouchableOpacity
-              key={schedule.id}
-              onPress={() => selected >= todayISO && router.push({ pathname: '/pickup', params: { id: schedule.id, date: selected } })}
-              onLongPress={() => binActions(slot, schedule)}
-              delayLongPress={300}
-              activeOpacity={0.7}
-              style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
-            >
-              <View style={[styles.icon, { backgroundColor: t.surface }]}>
-                <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
-              </View>
-              <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
-              {overrides[overrideKey(schedule.id, selected)] && (
-                <View style={{ marginRight: 8 }}>
-                  {overrides[overrideKey(schedule.id, selected)] === 'off'
-                    ? <BellSlash size={17} color={t.textSecondary} />
-                    : <Bell size={17} color={t.textSecondary} />}
-                </View>
-              )}
-              {selected === todayISO ? (
-                <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
-                  <View style={[styles.badgeDot, { backgroundColor: t.accent }]} />
-                  <Text style={[styles.badgeText, { color: t.accent }]}>Today</Text>
-                </View>
-              ) : selected === tomorrowISO ? (
-                <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
-                  <Text style={[styles.badgeText, { color: t.accent }]}>Out tonight</Text>
-                </View>
-              ) : (
-                <Text style={[styles.rowRight, { color: t.textTertiary }]}>{schedule.zone}</Text>
-              )}
-            </TouchableOpacity>
+        ) : dayItems.length > 0 ? (
+          dayItems.map((item, i) => (
+            <View key={item.key}>
+              {i > 0 && <DottedLine color={t.separator} />}
+              <TimelineRow
+                icon={item.kind === 'headsup' ? 'bell' : item.schedule.kind}
+                title={itemTitle(item)}
+                right={item.right}
+                done={item.done}
+                onPress={item.pickup >= todayISO ? () => router.push({ pathname: '/pickup', params: { id: item.schedule.id, date: item.pickup } }) : undefined}
+                onLongPress={() => {
+                  const b = bins.find((x) => x.schedule.id === item.schedule.id);
+                  if (b) binActions(b.slot, b.schedule);
+                }}
+              />
+            </View>
           ))
         ) : (
-          <QuietDay
-            selected={selected}
-            todayISO={todayISO}
-            upcoming={bins
+          <>
+            <TimelineRow icon="moon" title="No pickup" right="" done />
+            {bins
               .map(({ schedule }) => ({ schedule, next: nextPickup(schedule, addDays(sel, 1)) }))
               .filter((u): u is { schedule: Schedule; next: string } => !!u.next)
-              .sort((a, b) => a.next.localeCompare(b.next))}
-            onJump={select}
-          />
+              .sort((a, b) => a.next.localeCompare(b.next))
+              .map(({ schedule, next }) => (
+                <View key={schedule.id}>
+                  <DottedLine color={t.separator} />
+                  <TimelineRow icon={schedule.kind} title={binLabel(schedule)} right={dayLabel(next)} done onPress={() => select(next)} />
+                </View>
+              ))}
+          </>
         )}
       </ScrollView>
       </Animated.View>
@@ -290,60 +288,54 @@ function Today() {
   );
 }
 
-/** A day with no pickup: say so plainly, then what's coming up. */
-function QuietDay({ selected, todayISO, upcoming, onJump }: {
-  selected: string;
-  todayISO: string;
-  upcoming: { schedule: Schedule; next: string }[];
-  onJump: (iso: string) => void;
+function itemTitle(item: DayItem): string {
+  const label = binLabel(item.schedule);
+  const isCustom = item.schedule.id === CUSTOM_ID;
+  if (item.kind === 'pickup') return isCustom ? label : `${label} pickup`;
+  if (item.kind === 'headsup') {
+    const wd = parseISODate(item.pickup).toLocaleDateString(undefined, { weekday: 'long' });
+    return `${label} day is ${wd}`;
+  }
+  if (isCustom) return label === 'Landfill day' ? 'Get ready for the landfill' : 'Put garbage out';
+  return `Put ${label.toLowerCase()} out`;
+}
+
+/** Joi-style row: plain icon, title, grey time on the right; greyed when done. */
+function TimelineRow({ icon, title, right, done, onPress, onLongPress }: {
+  icon: 'garbage' | 'recycling' | 'bell' | 'moon';
+  title: string;
+  right: string;
+  done?: boolean;
+  onPress?: () => void;
+  onLongPress?: () => void;
 }) {
   const t = useTheme();
-  const isToday = selected === todayISO;
-  const day = parseISODate(selected);
-  const headline = isToday
-    ? 'Nothing to put out today.'
-    : `Nothing to put out on ${day.toLocaleDateString(undefined, { weekday: 'long' })}.`;
-
-  const dayAfter = toISODate(addDays(day, 1));
-  const tomorrows = upcoming.filter((u) => u.next === dayAfter).map((u) => binLabel(u.schedule));
-  let sub: string | null = null;
-  let subAccent = false;
-  if (tomorrows.length && isToday) {
-    const names = tomorrows.join(' and ');
-    sub = `${names.charAt(0).toUpperCase()}${names.slice(1).toLowerCase()} ${tomorrows.length > 1 ? 'go' : 'goes'} out tonight.`;
-    subAccent = true;
-  } else if (tomorrows.length) {
-    sub = 'Next pickup is the day after.';
-  } else if (upcoming[0]) {
-    const days = Math.round((parseISODate(upcoming[0].next).getTime() - day.getTime()) / 86400000);
-    sub = `Next pickup in ${days} days.`;
-  }
-
+  const muted = done ? t.textTertiary : undefined;
+  const Icon = icon === 'garbage' ? Trash : icon === 'recycling' ? Recycle : icon === 'bell' ? Bell : Moon;
+  const iconColor = muted ?? (icon === 'recycling' ? t.accent : icon === 'moon' ? t.textSecondary : t.text);
   return (
-    <View>
-      <Text style={[styles.quietTitle, { color: t.text }]}>{headline}</Text>
-      {sub && <Text style={[styles.quietSub, { color: subAccent ? t.accent : t.textSecondary }]}>{sub}</Text>}
-      {upcoming.length > 0 && <Text style={[styles.section, { color: t.textTertiary }]}>COMING UP</Text>}
-      {upcoming.map(({ schedule, next }, i) => (
-        <TouchableOpacity
-          key={schedule.id}
-          onPress={() => onJump(next)}
-          activeOpacity={0.7}
-          style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
-        >
-          <View style={[styles.icon, { backgroundColor: t.surface }]}>
-            <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
-          </View>
-          <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
-          <Text style={[styles.rowRight, { color: t.textSecondary }]}>{dayLabel(next)}</Text>
-          <View style={{ marginLeft: 6 }}><CaretRight size={16} weight="bold" color={t.textTertiary} /></View>
-        </TouchableOpacity>
-      ))}
-    </View>
+    <TouchableOpacity
+      disabled={!onPress && !onLongPress}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={300}
+      activeOpacity={0.6}
+      style={styles.tRow}
+    >
+      <View style={styles.tIcon}>
+        <Icon size={26} weight={icon === 'moon' ? 'fill' : 'regular'} color={iconColor} />
+      </View>
+      <Text style={[styles.tTitle, { color: muted ?? t.text }]} numberOfLines={1}>{title}</Text>
+      {!!right && <Text style={[styles.tRight, { color: t.textTertiary }]}>{right}</Text>}
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
+  tRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 20, paddingHorizontal: 4 },
+  tIcon: { width: 40 },
+  tTitle: { flex: 1, fontSize: 20, fontWeight: '600', marginRight: 10 },
+  tRight: { fontSize: 18, fontWeight: '500', fontVariant: ['tabular-nums'] },
   quietTitle: { fontSize: 26, fontWeight: '700', letterSpacing: -0.4, marginTop: 6, paddingHorizontal: 6 },
   quietSub: { fontSize: 17, fontWeight: '500', marginTop: 6, paddingHorizontal: 6 },
   section: { fontSize: 13, fontWeight: '600', letterSpacing: 0.6, marginTop: 30, marginBottom: 2, paddingHorizontal: 6 },

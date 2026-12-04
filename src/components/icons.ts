@@ -16,3 +16,5 @@ export { AlarmIcon as Alarm } from 'phosphor-react-native/src/icons/Alarm';
 export { BellIcon as Bell } from 'phosphor-react-native/src/icons/Bell';
 export { BellSlashIcon as BellSlash } from 'phosphor-react-native/src/icons/BellSlash';
 export type { IconProps } from 'phosphor-react-native';
+export { RecycleIcon as Recycle } from 'phosphor-react-native/src/icons/Recycle';
+export { MoonIcon as Moon } from 'phosphor-react-native/src/icons/Moon';
