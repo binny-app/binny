@@ -20,7 +20,8 @@ import { useSlots } from '../src/store/useSlots';
 import { useSettings } from '../src/store/useSettings';
 import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
 import { useTheme } from '../src/theme';
-import { KIND_EMOJI, KIND_LABEL, type Schedule } from '../src/types';
+import { KIND_EMOJI, type Schedule } from '../src/types';
+import { binLabel } from '../src/data/custom';
 
 const H_PAD = 24;
 const WEEKS_BACK = 2;
@@ -43,6 +44,7 @@ function Today() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { slots, removeSlot } = useSlots();
+  const custom = useSlots((st) => st.custom);
 
   const todayISO = toISODate(new Date());
   const [selected, setSelected] = useState(todayISO);
@@ -64,7 +66,7 @@ function Today() {
     const map = new Map<string, { slot: number; schedule: Schedule }[]>();
     for (const b of bins) for (const d of b.schedule.dates) map.set(d, [...(map.get(d) ?? []), b]);
     return map;
-  }, [slots]);
+  }, [slots, custom]);
 
   const sel = parseISODate(selected);
   const dayBins = byDate.get(selected) ?? [];
@@ -79,25 +81,22 @@ function Today() {
   }
 
   function addBin() {
-    const free = slots.indexOf(null);
-    if (free === -1) {
+    if (slots.indexOf(null) === -1) {
       Alert.alert('All 6 bins added', 'Remove one in Settings to add another.');
       return;
     }
-    router.push({ pathname: '/add', params: { slot: String(free) } });
+    router.push('/add');
   }
 
   function binActions(slot: number, s: Schedule) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const change = () => router.push({ pathname: '/add', params: { slot: String(slot) } });
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title: `${KIND_LABEL[s.kind]} · ${s.zone}`, options: ['Cancel', 'Change zone', 'Remove bin'], destructiveButtonIndex: 2, cancelButtonIndex: 0 },
-        (i) => { if (i === 1) change(); if (i === 2) removeSlot(slot); }
+        { title: `${binLabel(s)} · ${s.zone}`, options: ['Cancel', 'Remove bin'], destructiveButtonIndex: 1, cancelButtonIndex: 0 },
+        (i) => { if (i === 1) removeSlot(slot); }
       );
     } else {
-      Alert.alert(KIND_LABEL[s.kind], s.zone, [
-        { text: 'Change zone', onPress: change },
+      Alert.alert(binLabel(s), s.zone, [
         { text: 'Remove bin', style: 'destructive', onPress: () => removeSlot(slot) },
         { text: 'Cancel', style: 'cancel' },
       ]);
@@ -172,7 +171,7 @@ function Today() {
         {bins.length === 0 ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: t.text }]}>No bins yet</Text>
-            <Text style={[styles.emptySub, { color: t.textSecondary }]}>Tap + to add your garbage and recycling.</Text>
+            <Text style={[styles.emptySub, { color: t.textSecondary }]}>Tap + to add your address.</Text>
           </View>
         ) : dayBins.length > 0 ? (
           dayBins.map(({ slot, schedule }, i) => (
@@ -186,7 +185,7 @@ function Today() {
               <View style={[styles.icon, { backgroundColor: t.surface }]}>
                 <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
               </View>
-              <Text style={[styles.rowLabel, { color: t.text }]}>{KIND_LABEL[schedule.kind]}</Text>
+              <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
               {selected === todayISO ? (
                 <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
                   <View style={[styles.badgeDot, { backgroundColor: t.accent }]} />
@@ -222,7 +221,7 @@ function Today() {
                   <View style={[styles.icon, { backgroundColor: t.surface }]}>
                     <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
                   </View>
-                  <Text style={[styles.rowLabel, { color: t.text }]}>Next {KIND_LABEL[schedule.kind].toLowerCase()}</Text>
+                  <Text style={[styles.rowLabel, { color: t.text }]}>Next {binLabel(schedule).toLowerCase()}</Text>
                   <View style={[styles.badge, { backgroundColor: t.surface }]}>
                     <Text style={[styles.badgeText, { color: t.textSecondary }]}>{dayLabel(next)}</Text>
                   </View>

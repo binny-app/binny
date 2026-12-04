@@ -23,7 +23,8 @@ import { useSlots } from '../src/store/useSlots';
 import { REMINDER_OPTIONS, reminderLabel, useSettings } from '../src/store/useSettings';
 import { ensurePermission } from '../src/services/reminders';
 import { useTheme, type Theme } from '../src/theme';
-import { KIND_EMOJI, KIND_LABEL, type Schedule } from '../src/types';
+import { KIND_EMOJI, type Schedule } from '../src/types';
+import { binLabel } from '../src/data/custom';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '';
 const FEEDBACK_EMAIL = 'usebinny@outlook.com';
@@ -83,21 +84,18 @@ export default function Settings() {
         <Text style={s.title}>Settings</Text>
 
         <Text style={s.section}>Your bins</Text>
-        {bins.length === 0 && <Text style={s.hint}>No bins yet. Tap + on the main screen to add one.</Text>}
+        {bins.length === 0 && <Text style={s.hint}>No bins yet. Tap + on the main screen to add your address.</Text>}
         {bins.map(({ slot, schedule }) => (
           <TouchableOpacity
             key={schedule.id}
             style={s.row}
             activeOpacity={0.7}
             onPress={() =>
-              sheet(`${KIND_LABEL[schedule.kind]} · ${schedule.zone}`, ['Change zone', 'Remove bin'], (i) => {
-                if (i === 0) router.push({ pathname: '/add', params: { slot: String(slot) } });
-                if (i === 1) removeSlot(slot);
-              }, 1)
+              sheet(`${binLabel(schedule)} · ${schedule.zone}`, ['Remove bin'], () => removeSlot(slot), 0)
             }
           >
             <Text style={s.emoji}>{KIND_EMOJI[schedule.kind]}</Text>
-            <Text style={s.label}>{KIND_LABEL[schedule.kind]}</Text>
+            <Text style={s.label}>{binLabel(schedule)}</Text>
             <View style={s.pill}><Text style={s.pillText}>{schedule.zone}</Text></View>
           </TouchableOpacity>
         ))}

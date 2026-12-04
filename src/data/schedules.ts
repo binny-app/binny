@@ -1,4 +1,6 @@
 import type { Schedule } from '../types';
+import { useSlots } from '../store/useSlots';
+import { buildCustomSchedule, CUSTOM_ID } from './custom';
 
 // Cranbrook, BC: 2026 + 2027 curbside calendars (city PDFs). Every weekday cell of both
 // years was checked against these lists. Pickups rotate through the zones one working day
@@ -22,8 +24,18 @@ export const SCHEDULES: Schedule[] = [
   { id: 'cranbrook-recycling-5-b', city: 'Cranbrook', kind: 'recycling', zone: 'Zone 5-B', dates: ['2026-01-15', '2026-01-29', '2026-02-12', '2026-02-27', '2026-03-13', '2026-03-27', '2026-04-14', '2026-04-28', '2026-05-12', '2026-05-27', '2026-06-10', '2026-06-24', '2026-07-09', '2026-07-23', '2026-08-07', '2026-08-21', '2026-09-04', '2026-09-21', '2026-10-06', '2026-10-21', '2026-11-04', '2026-11-19', '2026-12-03', '2026-12-17', '2027-01-05', '2027-01-19', '2027-02-02', '2027-02-17', '2027-03-03', '2027-03-17', '2027-04-02', '2027-04-16', '2027-04-30', '2027-05-14', '2027-05-31', '2027-06-14', '2027-06-28', '2027-07-13', '2027-07-27', '2027-08-11', '2027-08-25', '2027-09-09', '2027-09-23', '2027-10-08', '2027-10-25', '2027-11-08', '2027-11-23', '2027-12-07', '2027-12-21'] },
 ];
 
+let customCache: { key: string; schedule: Schedule } | null = null;
+
 export function getSchedule(id: string | null): Schedule | undefined {
-  return id ? SCHEDULES.find((s) => s.id === id) : undefined;
+  if (!id) return undefined;
+  if (id === CUSTOM_ID) {
+    const c = useSlots.getState().custom;
+    if (!c) return undefined;
+    const key = JSON.stringify(c);
+    if (customCache?.key !== key) customCache = { key, schedule: buildCustomSchedule(c) };
+    return customCache.schedule;
+  }
+  return SCHEDULES.find((s) => s.id === id);
 }
 
 /** Next pickup on or after today (local), or undefined if the calendar has run out. */

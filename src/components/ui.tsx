@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -117,12 +117,17 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.flex, { backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.flex, { backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }]}
+    >
       <TopBar onBack={onBack} onSkip={onSkip} />
       <ScrollView
         style={styles.flex}
         contentContainerStyle={[styles.stepScroll, centered && styles.stepCentered]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {header}
         {!!step && <Text style={[styles.stepLabel, { color: t.text }]}>{step}</Text>}
@@ -130,7 +135,17 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
         {children}
       </ScrollView>
       <View style={styles.stepButton}>{button}</View>
-    </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Centred, underlined blue text link. */
+export function Link({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <TouchableOpacity onPress={onPress} hitSlop={10} style={styles.linkWrap}>
+      <Text style={[styles.link, { color: t.link }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -179,6 +194,8 @@ const styles = StyleSheet.create({
   stepLabel: { fontSize: 16, fontWeight: '600', marginBottom: 10 },
   stepTitle: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.4 },
   stepButton: { paddingHorizontal: 30 },
+  linkWrap: { alignSelf: 'center', marginTop: 22 },
+  link: { fontSize: 16, fontWeight: '500', textDecorationLine: 'underline' },
   mark: { backgroundColor: '#1A1A1A', borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   markWord: { fontWeight: '800', letterSpacing: -0.3 },
 });

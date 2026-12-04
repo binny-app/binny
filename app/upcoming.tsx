@@ -6,7 +6,8 @@ import { TopBar } from '../src/components/ui';
 import { dayLabel, getSchedule, parseISODate, toISODate } from '../src/data/schedules';
 import { useSlots } from '../src/store/useSlots';
 import { useTheme } from '../src/theme';
-import { KIND_EMOJI, KIND_LABEL, type Schedule } from '../src/types';
+import { KIND_EMOJI, type Schedule } from '../src/types';
+import { binLabel } from '../src/data/custom';
 
 /** How many pickup days to list. */
 const MAX_DAYS = 30;
@@ -48,7 +49,7 @@ export default function Upcoming() {
               {byDate.get(d)!.map((s) => (
                 <View key={s.id} style={styles.binRow}>
                   <Text style={styles.emoji}>{KIND_EMOJI[s.kind]}</Text>
-                  <Text style={[styles.binLabel, { color: t.text }]}>{KIND_LABEL[s.kind]}</Text>
+                  <Text style={[styles.binLabel, { color: t.text }]}>{binLabel(s)}</Text>
                   <Text style={[styles.zone, { color: t.textTertiary }]}>{s.zone}</Text>
                 </View>
               ))}

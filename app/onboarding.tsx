@@ -2,40 +2,56 @@ import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppMark, BigButton, InlineIcon, Pill, PillGroup, StepScreen, ValueRow } from '../src/components/ui';
-import { SCHEDULES } from '../src/data/schedules';
-import { useSlots } from '../src/store/useSlots';
+import { AppMark, BigButton, InlineIcon, Link, StepScreen, ValueRow } from '../src/components/ui';
+import { AddressPicker, type AddressChoice } from '../src/components/AddressPicker';
+import { CustomPickupForm, isCompleteCustom } from '../src/components/CustomPickupForm';
+import { CUSTOM_ID, type CustomPickup } from '../src/data/custom';
+import { addBins, useSlots } from '../src/store/useSlots';
 import { REMINDER_OPTIONS, reminderLabel, reminderTimeLabel, useSettings } from '../src/store/useSettings';
 import { ensurePermission } from '../src/services/reminders';
 import { useTheme } from '../src/theme';
-import type { BinKind } from '../src/types';
 
-const CITIES = ['Cranbrook'];
-const zonesFor = (kind: BinKind) => SCHEDULES.filter((s) => s.kind === kind);
+type Step = 'welcome' | 'address' | 'custom' | 'reminder' | 'notifications' | 'done';
 
 export default function Onboarding() {
   const t = useTheme();
   const router = useRouter();
-  const { slots, setSlot } = useSlots();
+  const setCustom = useSlots((s) => s.setCustom);
   const { reminder, setReminder, setOnboarded } = useSettings();
 
-  const [step, setStep] = useState(0);
-  const [city, setCity] = useState<string>('Cranbrook');
-  const [garbage, setGarbage] = useState<string | null>(null);
-  const [recycling, setRecycling] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>('welcome');
+  const [history, setHistory] = useState<Step[]>([]);
+  const [address, setAddress] = useState<AddressChoice | null>(null);
+  const [custom, setCustomDraft] = useState<Partial<CustomPickup>>({});
 
-  const next = () => setStep((s) => s + 1);
-  const back = () => setStep((s) => Math.max(0, s - 1));
+  const selfHaul = address?.service === 'selfhaul';
+  const flow: Step[] = ['address', ...(selfHaul ? (['custom'] as Step[]) : []), 'reminder', 'notifications'];
+  const stepNo = (s: Step) => `Step ${flow.indexOf(s) + 1}`;
+
+  function go(next: Step) {
+    setHistory((h) => [...h, step]);
+    setStep(next);
+  }
+  function back() {
+    setHistory((h) => {
+      const prev = h[h.length - 1];
+      if (prev) setStep(prev);
+      return h.slice(0, -1);
+    });
+  }
+  function nextAfter(s: Step) {
+    if (s === 'address') return go(selfHaul ? 'custom' : 'reminder');
+    if (s === 'custom') return go('reminder');
+    if (s === 'reminder') return go('notifications');
+    return go('done');
+  }
 
   function finish() {
-    // Put the chosen bins in the first free slots (skip any the user already has).
-    const current = [...useSlots.getState().slots];
-    for (const id of [garbage, recycling]) {
-      if (!id || current.includes(id)) continue;
-      const free = current.indexOf(null);
-      if (free === -1) break;
-      current[free] = id;
-      setSlot(free, id);
+    if (address?.service === 'automatic') {
+      addBins([address.zones.garbageId, address.zones.recyclingId].filter(Boolean) as string[]);
+    } else if (address?.service === 'selfhaul' && isCompleteCustom(custom)) {
+      setCustom(custom);
+      addBins([CUSTOM_ID]);
     }
     setOnboarded(true);
     router.replace('/');
@@ -58,106 +74,76 @@ export default function Onboarding() {
   }
 
   const status = <StatusBar style={t.dark ? 'light' : 'dark'} />;
-  const WELCOME = (
+  const welcome = (
     <View style={styles.welcomeTop}>
       <AppMark />
       <Text style={[styles.welcomeSmall, { color: t.text }]}>Welcome to Binny</Text>
     </View>
   );
 
-  // 0 — Welcome
-  if (step === 0) {
-    return (
-      <>
-        {status}
+  let screen;
+  switch (step) {
+    case 'welcome':
+      screen = (
         <StepScreen
           centered
           onSkip={finish}
-          header={WELCOME}
-          title={<Text>Bin day,{'\n'}handled.</Text>}
-          button={<BigButton label="Get started" onPress={next} />}
+          header={welcome}
+          title={<Text>Making garbage and recycling days easier</Text>}
+          button={<BigButton label="Get started" onPress={() => go('address')} />}
         />
-      </>
-    );
-  }
+      );
+      break;
 
-  // 1 — City
-  if (step === 1) {
-    return (
-      <>
-        {status}
+    case 'address':
+      screen = (
         <StepScreen
-          step="Step 1"
+          step={stepNo('address')}
           onBack={back}
           onSkip={finish}
-          title={<Text>Pick your <InlineIcon name="location-outline" /> city</Text>}
-          button={<BigButton label="Continue" onPress={next} />}
+          title={<Text>Select your address</Text>}
+          button={
+            <BigButton
+              label={address ? 'Continue' : 'Skip'}
+              muted={!address}
+              onPress={() => (address ? nextAfter('address') : go('reminder'))}
+            />
+          }
         >
-          <PillGroup>
-            {CITIES.map((c) => <Pill key={c} label={c} selected={city === c} onPress={() => setCity(c)} />)}
-          </PillGroup>
-          <Text style={[styles.hint, { color: t.textSecondary }]}>More cities coming soon.</Text>
+          <AddressPicker value={address} onChange={setAddress} />
+          <Link label="View available areas" onPress={() => router.push('/areas')} />
         </StepScreen>
-      </>
-    );
-  }
+      );
+      break;
 
-  // 2 — Garbage zone
-  if (step === 2) {
-    return (
-      <>
-        {status}
+    case 'custom':
+      screen = (
         <StepScreen
-          step="Step 2"
+          step={stepNo('custom')}
           onBack={back}
           onSkip={finish}
-          title={<Text>Which <InlineIcon name="trash-outline" /> garbage zone are you in?</Text>}
-          button={<BigButton label={garbage ? 'Continue' : 'Skip'} muted={!garbage} onPress={next} />}
+          title={<Text>How does your <InlineIcon name="trash-outline" /> garbage get picked up?</Text>}
+          button={
+            <BigButton
+              label={isCompleteCustom(custom) ? 'Continue' : 'Skip'}
+              muted={!isCompleteCustom(custom)}
+              onPress={() => nextAfter('custom')}
+            />
+          }
         >
-          <PillGroup>
-            {zonesFor('garbage').map((s) => (
-              <Pill key={s.id} label={s.zone} selected={garbage === s.id} onPress={() => setGarbage(garbage === s.id ? null : s.id)} />
-            ))}
-          </PillGroup>
-          <Text style={[styles.hint, { color: t.textSecondary }]}>It's on your city's collection calendar.</Text>
+          <CustomPickupForm value={custom} onChange={setCustomDraft} />
         </StepScreen>
-      </>
-    );
-  }
+      );
+      break;
 
-  // 3 — Recycling zone
-  if (step === 3) {
-    return (
-      <>
-        {status}
+    case 'reminder':
+      screen = (
         <StepScreen
-          step="Step 3"
-          onBack={back}
-          onSkip={finish}
-          title={<Text>And your <InlineIcon name="sync-outline" /> recycling zone?</Text>}
-          button={<BigButton label={recycling ? 'Continue' : 'Skip'} muted={!recycling} onPress={next} />}
-        >
-          <PillGroup>
-            {zonesFor('recycling').map((s) => (
-              <Pill key={s.id} label={s.zone.replace('Zone ', '')} selected={recycling === s.id} onPress={() => setRecycling(recycling === s.id ? null : s.id)} />
-            ))}
-          </PillGroup>
-        </StepScreen>
-      </>
-    );
-  }
-
-  // 4 — Reminder time
-  if (step === 4) {
-    return (
-      <>
-        {status}
-        <StepScreen
-          step="Step 4"
+          step={stepNo('reminder')}
           onBack={back}
           onSkip={finish}
           title={<Text>When should we <InlineIcon name="alarm-outline" /> remind you?</Text>}
-          button={<BigButton label="Continue" onPress={next} />}
+          button={<BigButton label="Continue" onPress={() => nextAfter('reminder')} />}
         >
           <View style={{ marginTop: 24 }}>
             <ValueRow
@@ -167,43 +153,42 @@ export default function Onboarding() {
             />
           </View>
         </StepScreen>
-      </>
-    );
-  }
+      );
+      break;
 
-  // 5 — Notifications
-  if (step === 5) {
-    return (
-      <>
-        {status}
+    case 'notifications':
+      screen = (
         <StepScreen
-          step="Step 5"
+          step={stepNo('notifications')}
           onBack={back}
           onSkip={finish}
           title={<Text>Enable <InlineIcon name="notifications-outline" /> notifications so you never miss bin day</Text>}
-          button={<BigButton label="Next" onPress={async () => { await ensurePermission(); next(); }} />}
+          button={<BigButton label="Next" onPress={async () => { await ensurePermission(); nextAfter('notifications'); }} />}
         />
-      </>
-    );
+      );
+      break;
+
+    default:
+      screen = (
+        <StepScreen
+          centered
+          onBack={back}
+          header={welcome}
+          title={<Text>You're all set to go!</Text>}
+          button={<BigButton label="Done" onPress={finish} />}
+        />
+      );
   }
 
-  // 6 — All set
   return (
     <>
       {status}
-      <StepScreen
-        centered
-        onBack={back}
-        header={WELCOME}
-        title={<Text>You're all set to go!</Text>}
-        button={<BigButton label="Done" onPress={finish} />}
-      />
+      {screen}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  welcomeTop: { alignItems: 'center', marginBottom: 14 },
+  welcomeTop: { alignItems: 'center', marginBottom: 2 },
   welcomeSmall: { fontSize: 18, fontWeight: '500', marginTop: 18 },
-  hint: { fontSize: 15, marginTop: 16 },
 });

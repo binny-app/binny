@@ -23,6 +23,8 @@ export interface Theme {
   accent: string;
   accentSoft: string;
   danger: string;
+  /** Blue text links. */
+  link: string;
 }
 
 const ACCENT = '#2FB36B';
@@ -42,6 +44,7 @@ const dark: Theme = {
   accent: ACCENT,
   accentSoft: 'rgba(47,179,107,0.18)',
   danger: '#FF6B5E',
+  link: '#0A84FF',
 };
 
 const light: Theme = {
@@ -59,6 +62,7 @@ const light: Theme = {
   accent: ACCENT,
   accentSoft: 'rgba(47,179,107,0.14)',
   danger: '#D93B2B',
+  link: '#007AFF',
 };
 
 export function useTheme(): Theme {
