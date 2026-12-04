@@ -25,7 +25,7 @@ import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handl
 import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { useSlots } from '../src/store/useSlots';
 import { useSettings } from '../src/store/useSettings';
-import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
+import { getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
 import { useTheme } from '../src/theme';
 import type { Schedule } from '../src/types';
 import { binLabel, CUSTOM_ID } from '../src/data/custom';
@@ -258,14 +258,15 @@ function Today() {
         ) : (
           <>
             <TimelineRow icon="moon" title="No pickup" right="" done={selected < todayISO} />
-            {bins
+            {/* Past days only show what happened; today and later also show what's next. */}
+            {selected >= todayISO && bins
               .map(({ schedule }) => ({ schedule, next: nextPickup(schedule, addDays(sel, 1)) }))
               .filter((u): u is { schedule: Schedule; next: string } => !!u.next)
               .sort((a, b) => a.next.localeCompare(b.next))
               .map(({ schedule, next }) => (
                 <View key={schedule.id}>
                   <DottedLine color={t.separator} />
-                  <TimelineRow icon={schedule.kind} title={binLabel(schedule)} right={dayLabel(next)} done={selected < todayISO} onPress={() => select(next)} />
+                  <TimelineRow icon={schedule.kind} title={`Next ${binLabel(schedule).toLowerCase()}`} right={nextLabel(next, selected === todayISO)} onPress={() => select(next)} />
                 </View>
               ))}
           </>
@@ -304,6 +305,22 @@ function Today() {
       </View>
     </View>
   );
+}
+
+/**
+ * Date for a "Next ..." row. Relative words ("Tomorrow", "Friday") only on
+ * today's page; other days get a plain date so nothing reads as relative to them.
+ */
+function nextLabel(next: string, viewingToday: boolean): string {
+  const d = parseISODate(next);
+  const plain = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  if (!viewingToday) return plain;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((d.getTime() - today.getTime()) / 86400000);
+  if (days === 1) return 'Tomorrow';
+  if (days > 1 && days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' });
+  return plain;
 }
 
 function itemTitle(item: DayItem): string {
