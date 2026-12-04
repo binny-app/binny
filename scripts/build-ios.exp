@@ -1,0 +1,18 @@
+set timeout 600
+log_user 1
+spawn npx --yes eas-cli build --local --platform ios --profile production --output [lindex $argv 0]
+expect {
+  -re {log in to your Apple account[^\n]*\((Y/n|y/N)\)}        { send "y\r"; exp_continue }
+  -re {[Rr]euse this distribution certificate.*?\((Y/n|y/N)\)}   { send "y\r"; exp_continue }
+  -re {[Gg]enerate a new Apple Provisioning Profile[^\n]*\((Y/n|y/N)\)} { send "y\r"; exp_continue }
+  -re {[Ss]et up Push Notifications[^\n]*\((Y/n|y/N)\)}            { send "n\r"; exp_continue }
+  -re {set up Push Notifications for your project\?.*don't ask again} { send "\033\[B"; sleep 0.3; send "\033\[B"; sleep 0.3; send "\r"; exp_continue }
+  -re {Use arrow-keys}                          { puts "\n>>> UNEXPECTED MENU, stopping"; exit 3 }
+  -re {\((Y/n|y/N)\)}                           { puts "\n>>> UNEXPECTED PROMPT, stopping"; exit 3 }
+  -re {Build successful|You can find the build artifacts} { set timeout 60; exp_continue }
+  -re {Compiling|Installing pods|Running .fastlane} { set timeout 3600; exp_continue }
+  timeout { puts "\n>>> TIMEOUT"; exit 4 }
+  eof
+}
+catch wait result
+exit [lindex $result 3]
