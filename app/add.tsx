@@ -43,6 +43,8 @@ export default function AddAddress() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <StepScreen
         onBack={() => router.back()}
+        backIcon="close"
+        sheet
         title={<Text>{selfHaul ? 'Set your own pickup day' : 'Add an address'}</Text>}
         button={<BigButton label="Add to calendar" onPress={save} disabled={!ready} />}
       >

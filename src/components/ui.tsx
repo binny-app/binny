@@ -75,18 +75,19 @@ export function ValueRow({ label, value, onPress }: { label: string; value: stri
 }
 
 /** "‹ Back" on the left, "Skip" on the right. */
-export function TopBar({ onBack, onSkip, backLabel = 'Back' }: {
-  onBack?: () => void; onSkip?: () => void; backLabel?: string;
+export function TopBar({ onBack, onSkip, backLabel, backIcon = 'back' }: {
+  onBack?: () => void; onSkip?: () => void; backLabel?: string; backIcon?: 'back' | 'close';
 }) {
+  const label = backLabel ?? (backIcon === 'close' ? 'Close' : 'Back');
   const t = useTheme();
   return (
     <View style={styles.topBar}>
       {onBack ? (
         <TouchableOpacity style={styles.back} onPress={onBack} hitSlop={12}>
           <View style={[styles.backCircle, { backgroundColor: t.pill }]}>
-            <Ionicons name="chevron-back" size={14} color={t.textSecondary} />
+            <Ionicons name={backIcon === 'close' ? 'close' : 'chevron-back'} size={14} color={t.textSecondary} />
           </View>
-          <Text style={[styles.topText, { color: t.textSecondary }]}>{backLabel}</Text>
+          <Text style={[styles.topText, { color: t.textSecondary }]}>{label}</Text>
         </TouchableOpacity>
       ) : <View />}
       {onSkip ? (
@@ -102,7 +103,12 @@ export function TopBar({ onBack, onSkip, backLabel = 'Back' }: {
  * Joi-style step: top bar, empty space, then a small "Step N" label and a big sentence
  * near the bottom, optional content under it, and one big button at the very bottom.
  */
-export function StepScreen({ header, step, title, children, button, onBack, onSkip, centered }: {
+export function StepScreen({ header, step, title, children, button, onBack, onSkip, centered, backIcon, backLabel, sheet }: {
+  /** Shown inside a slide-up panel: no status-bar spacing at the top. */
+  sheet?: boolean;
+  /** 'close' for slide-up panels. */
+  backIcon?: 'back' | 'close';
+  backLabel?: string;
   /** Shown above the title (e.g. the app mark). */
   header?: ReactNode;
   step?: string;
@@ -117,25 +123,24 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.flex, { backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }]}
-    >
-      <TopBar onBack={onBack} onSkip={onSkip} />
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={[styles.stepScroll, centered && styles.stepCentered]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        {header}
-        {!!step && <Text style={[styles.stepLabel, { color: t.text }]}>{step}</Text>}
-        <Text style={[styles.stepTitle, { color: t.text }, centered && { textAlign: 'center' }]}>{title}</Text>
-        {children}
-      </ScrollView>
-      <View style={styles.stepButton}>{button}</View>
-    </KeyboardAvoidingView>
+    <View style={[styles.flex, { backgroundColor: t.bg, paddingTop: sheet ? 8 : insets.top, paddingBottom: insets.bottom + 12 }]}>
+      <TopBar onBack={onBack} onSkip={onSkip} backIcon={backIcon} backLabel={backLabel} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={[styles.stepScroll, centered && styles.stepCentered]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          {header}
+          {!!step && <Text style={[styles.stepLabel, { color: t.text }]}>{step}</Text>}
+          <Text style={[styles.stepTitle, { color: t.text }, centered && { textAlign: 'center' }]}>{title}</Text>
+          {children}
+        </ScrollView>
+        <View style={styles.stepButton}>{button}</View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

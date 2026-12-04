@@ -16,7 +16,7 @@ export default function Areas() {
 
   return (
     <View style={[styles.flex, { backgroundColor: t.bg }]}>
-      <TopBar onBack={() => router.back()} backLabel="Close" />
+      <TopBar onBack={() => router.back()} backIcon="close" />
       <FlatList
         data={list}
         keyExtractor={(a) => a.id}
@@ -45,16 +45,15 @@ export default function Areas() {
         }
         renderItem={({ item }) => (
           <View style={[styles.row, { backgroundColor: t.surface }]}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.rowTop}>
               <Text style={[styles.name, { color: t.text }]}>{item.name}</Text>
-              <Text style={[styles.meta, { color: t.textSecondary }]}>
-                {item.region} · {item.services} · {item.calendar}
-              </Text>
+              <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
+                <View style={[styles.dot, { backgroundColor: t.accent }]} />
+                <Text style={[styles.badgeText, { color: t.accent }]}>Automatic</Text>
+              </View>
             </View>
-            <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
-              <View style={[styles.dot, { backgroundColor: t.accent }]} />
-              <Text style={[styles.badgeText, { color: t.accent }]}>Automatic</Text>
-            </View>
+            <Text style={[styles.meta, { color: t.textSecondary }]}>{item.region}</Text>
+            <Text style={[styles.meta, { color: t.textSecondary }]}>{item.services} · {item.calendar}</Text>
           </View>
         )}
         ListEmptyComponent={
@@ -77,7 +76,8 @@ const styles = StyleSheet.create({
   sub: { fontSize: 15, lineHeight: 21, marginTop: 8 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingHorizontal: 16, height: 52, marginTop: 20, marginBottom: 10 },
   searchText: { flex: 1, fontSize: 17, fontWeight: '500' },
-  row: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, paddingHorizontal: 18, paddingVertical: 16, marginTop: 8 },
+  row: { borderRadius: 18, paddingHorizontal: 18, paddingVertical: 16, marginTop: 8 },
+  rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   name: { fontSize: 18, fontWeight: '600' },
   meta: { fontSize: 14, marginTop: 3 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
