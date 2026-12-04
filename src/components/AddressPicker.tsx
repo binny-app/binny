@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { lookupZones, searchAddresses, type AddressHit, type ZoneResult } from '../services/cranbrook';
+import { fullAddress, lookupZones, searchAddresses, type AddressHit, type ZoneResult } from '../services/cranbrook';
 import { useTheme } from '../theme';
 
 export type Service = 'automatic' | 'selfhaul';
@@ -29,10 +29,12 @@ export function AddressPicker({ value, onChange }: {
   const [looking, setLooking] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
+  /** Text we set ourselves after a pick: don't search it again. */
+  const picked = useRef<string | null>(value?.address ?? null);
 
   // Debounced search while typing (not after an address has been chosen).
   useEffect(() => {
-    if (value && text === value.address) return;
+    if (picked.current !== null && text === picked.current) { setHits([]); return; }
     const q = text.trim();
     if (q.length < 3) { setHits([]); setError(''); return; }
     const mine = ++seq.current;
@@ -55,14 +57,18 @@ export function AddressPicker({ value, onChange }: {
   async function choose(hit: AddressHit) {
     Haptics.selectionAsync();
     Keyboard.dismiss();
-    setText(hit.label);
+    const full = fullAddress(hit);
+    seq.current++; // drop any search still in flight
+    picked.current = full;
+    setText(full);
     setHits([]);
+    setSearching(false);
     setLooking(true);
     setError('');
     try {
       const zones = await lookupZones(hit);
       const onPickup = !!(zones.garbageId || zones.recyclingId);
-      onChange({ address: hit.label, zones, service: onPickup ? 'automatic' : 'selfhaul' });
+      onChange({ address: full, zones, service: onPickup ? 'automatic' : 'selfhaul' });
     } catch {
       setError("Couldn't reach the city's map. Check your connection.");
       onChange(null);
@@ -72,6 +78,7 @@ export function AddressPicker({ value, onChange }: {
   }
 
   function edit(v: string) {
+    picked.current = null;
     setText(v);
     if (value) onChange(null);
   }
@@ -112,8 +119,11 @@ export function AddressPicker({ value, onChange }: {
               activeOpacity={0.7}
               style={[styles.hit, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
             >
-              <Ionicons name="location-outline" size={16} color={t.textSecondary} />
-              <Text style={[styles.hitText, { color: t.text }]}>{h.label}</Text>
+              <Ionicons name="location-outline" size={18} color={t.textSecondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.hitText, { color: t.text }]}>{h.label}</Text>
+                <Text style={[styles.hitSub, { color: t.textSecondary }]}>{h.locality}</Text>
+              </View>
             </TouchableOpacity>
           ))}
         </View>
@@ -168,8 +178,9 @@ const styles = StyleSheet.create({
   input: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingHorizontal: 16, height: 56 },
   inputText: { flex: 1, fontSize: 17, fontWeight: '500' },
   list: { borderRadius: 18, marginTop: 8, overflow: 'hidden' },
-  hit: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14 },
-  hitText: { fontSize: 16, fontWeight: '500', flex: 1 },
+  hit: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  hitText: { fontSize: 16, fontWeight: '600' },
+  hitSub: { fontSize: 13, marginTop: 2 },
   error: { fontSize: 14, marginTop: 10 },
   result: { borderRadius: 18, padding: 16, marginTop: 10 },
   badge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginBottom: 10 },

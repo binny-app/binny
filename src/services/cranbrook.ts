@@ -8,7 +8,10 @@ const GARBAGE = `${BASE}/Garbage_Collection_Zones_and_Schedules_MIL1/MapServer`;
 const RECYCLING = `${BASE}/Recycle_Collection_Zones_and_Schedule_MIL1/MapServer`;
 
 export interface AddressHit {
+  /** Street line, e.g. "518 7th Street South". */
   label: string;
+  /** Locality line, e.g. "Cranbrook, BC, Canada". */
+  locality: string;
   x: number;
   y: number;
 }
@@ -34,21 +37,39 @@ async function query(url: string, params: Record<string, string>) {
   return json.features as { attributes: Record<string, string>; geometry?: { x: number; y: number } }[];
 }
 
-/** Up to 8 Cranbrook addresses matching what the user typed. */
+export const LOCALITY = 'Cranbrook, BC, Canada';
+
+/** Full one-line address, e.g. "518 7th Street South, Cranbrook, BC". */
+export function fullAddress(h: { label: string }) {
+  return `${h.label}, Cranbrook, BC`;
+}
+
+/** Up to 8 Cranbrook addresses matching what the user typed (one row per address). */
 export async function searchAddresses(text: string): Promise<AddressHit[]> {
   const q = text.trim().toUpperCase().replace(/'/g, "''").replace(/\s+/g, ' ');
   if (q.length < 2) return [];
   const features = await query(`${GARBAGE}/0`, {
     where: `UPPER(CivicAdd) LIKE '%${q}%'`,
-    outFields: 'CivicAdd',
+    outFields: 'CivicAdd,Unit',
     orderByFields: 'Add_Number',
     returnGeometry: 'true',
     outSR: '4326',
-    resultRecordCount: '8',
+    resultRecordCount: '40',
   });
-  return features
-    .filter((f) => f.geometry)
-    .map((f) => ({ label: f.attributes.CivicAdd, x: f.geometry!.x, y: f.geometry!.y }));
+  // Some lots have more than one address point (e.g. two buildings): show each address once.
+  const seen = new Set<string>();
+  const hits: AddressHit[] = [];
+  for (const f of features) {
+    if (!f.geometry) continue;
+    const unit = f.attributes.Unit?.trim();
+    const civic = f.attributes.CivicAdd.trim();
+    const label = unit && !civic.includes(unit) ? `${unit}-${civic}` : civic;
+    if (seen.has(label.toUpperCase())) continue;
+    seen.add(label.toUpperCase());
+    hits.push({ label, locality: LOCALITY, x: f.geometry.x, y: f.geometry.y });
+    if (hits.length === 8) break;
+  }
+  return hits;
 }
 
 /** Which garbage and recycling zones an address point falls in. */

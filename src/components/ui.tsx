@@ -123,7 +123,7 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.flex, { backgroundColor: t.bg, paddingTop: sheet ? 8 : insets.top, paddingBottom: insets.bottom + 12 }]}>
+    <View style={[styles.flex, { backgroundColor: t.bg, paddingTop: sheet ? 8 : insets.top, paddingBottom: insets.bottom }]}>
       <TopBar onBack={onBack} onSkip={onSkip} backIcon={backIcon} backLabel={backLabel} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView
@@ -138,7 +138,7 @@ export function StepScreen({ header, step, title, children, button, onBack, onSk
           <Text style={[styles.stepTitle, { color: t.text }, centered && { textAlign: 'center' }]}>{title}</Text>
           {children}
         </ScrollView>
-        <View style={styles.stepButton}>{button}</View>
+        <View style={[styles.stepButton, { marginBottom: 16 }]}>{button}</View>
       </KeyboardAvoidingView>
     </View>
   );
