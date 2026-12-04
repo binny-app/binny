@@ -139,7 +139,7 @@ export default function Settings() {
           <Text style={s.label}>Show welcome again</Text>
         </TouchableOpacity>
 
-        <Text style={s.footer}>Binny {APP_VERSION} · Cranbrook schedules 2026–2027</Text>
+        <Text style={s.footer}>Binny {APP_VERSION}</Text>
       </ScrollView>
     </View>
   );
