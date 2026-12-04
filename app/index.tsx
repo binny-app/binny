@@ -1,0 +1,289 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  ActionSheetIOS,
+  Alert,
+  FlatList,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Redirect, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useSlots } from '../src/store/useSlots';
+import { useSettings } from '../src/store/useSettings';
+import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
+import { useTheme } from '../src/theme';
+import { KIND_EMOJI, KIND_LABEL, type Schedule } from '../src/types';
+
+const H_PAD = 24;
+const WEEKS_BACK = 2;
+const WEEKS_AHEAD = 26;
+const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+function addDays(d: Date, n: number) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+export default function Home() {
+  const onboarded = useSettings((s) => s.onboarded);
+  if (!onboarded) return <Redirect href="/onboarding" />;
+  return <Today />;
+}
+
+function Today() {
+  const t = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { slots, removeSlot } = useSlots();
+
+  const todayISO = toISODate(new Date());
+  const [selected, setSelected] = useState(todayISO);
+  const weekListRef = useRef<FlatList<Date>>(null);
+
+  // Weeks start on Sunday.
+  const weeks = useMemo(() => {
+    const now = new Date();
+    const sunday = addDays(now, -now.getDay());
+    return Array.from({ length: WEEKS_BACK + WEEKS_AHEAD }, (_, i) => addDays(sunday, (i - WEEKS_BACK) * 7));
+  }, [todayISO]);
+
+  const bins = slots
+    .map((id, slot) => ({ slot, schedule: getSchedule(id) }))
+    .filter((b): b is { slot: number; schedule: Schedule } => !!b.schedule);
+
+  // date -> bins collected that day
+  const byDate = useMemo(() => {
+    const map = new Map<string, { slot: number; schedule: Schedule }[]>();
+    for (const b of bins) for (const d of b.schedule.dates) map.set(d, [...(map.get(d) ?? []), b]);
+    return map;
+  }, [slots]);
+
+  const sel = parseISODate(selected);
+  const dayBins = byDate.get(selected) ?? [];
+  const tomorrowISO = toISODate(addDays(new Date(), 1));
+
+  function select(iso: string) {
+    Haptics.selectionAsync();
+    setSelected(iso);
+    const d = parseISODate(iso);
+    const idx = weeks.findIndex((w) => d >= w && d < addDays(w, 7));
+    if (idx >= 0) weekListRef.current?.scrollToIndex({ index: idx, animated: true });
+  }
+
+  function addBin() {
+    const free = slots.indexOf(null);
+    if (free === -1) {
+      Alert.alert('All 6 bins added', 'Remove one in Settings to add another.');
+      return;
+    }
+    router.push({ pathname: '/add', params: { slot: String(free) } });
+  }
+
+  function binActions(slot: number, s: Schedule) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const change = () => router.push({ pathname: '/add', params: { slot: String(slot) } });
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title: `${KIND_LABEL[s.kind]} · ${s.zone}`, options: ['Cancel', 'Change zone', 'Remove bin'], destructiveButtonIndex: 2, cancelButtonIndex: 0 },
+        (i) => { if (i === 1) change(); if (i === 2) removeSlot(slot); }
+      );
+    } else {
+      Alert.alert(KIND_LABEL[s.kind], s.zone, [
+        { text: 'Change zone', onPress: change },
+        { text: 'Remove bin', style: 'destructive', onPress: () => removeSlot(slot) },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    }
+  }
+
+  const cellW = (width - H_PAD * 2) / 7;
+
+  return (
+    <View style={[styles.flex, { backgroundColor: t.bg, paddingTop: insets.top }]}>
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
+
+      {/* Big date */}
+      <TouchableOpacity style={styles.dateRow} activeOpacity={0.8} onPress={() => select(todayISO)}>
+        <View style={styles.bigDateWrap}>
+          <Text style={[styles.bigDate, { color: t.text }]}>{String(sel.getDate()).padStart(2, '0')}</Text>
+          <View style={[styles.dot, { backgroundColor: t.accent }]} />
+        </View>
+        <View style={styles.dateRight}>
+          <Text style={[styles.weekday, { color: t.textSecondary }]}>
+            {sel.toLocaleDateString(undefined, { weekday: 'long' })}
+          </Text>
+          <Text style={[styles.monthDay, { color: t.textTertiary }]}>
+            {sel.toLocaleDateString(undefined, { month: 'long' })} {String(sel.getDate()).padStart(2, '0')}
+          </Text>
+        </View>
+      </TouchableOpacity>
+
+      {/* Week strip */}
+      <FlatList
+        ref={weekListRef}
+        data={weeks}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        initialScrollIndex={WEEKS_BACK}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        keyExtractor={(w) => toISODate(w)}
+        style={styles.strip}
+        renderItem={({ item: sunday }) => (
+          <View style={[styles.week, { width, paddingHorizontal: H_PAD }]}>
+            {Array.from({ length: 7 }, (_, i) => {
+              const d = addDays(sunday, i);
+              const iso = toISODate(d);
+              const isSel = iso === selected;
+              const kinds = [...new Set((byDate.get(iso) ?? []).map((b) => b.schedule.kind))];
+              return (
+                <TouchableOpacity
+                  key={iso}
+                  onPress={() => select(iso)}
+                  activeOpacity={0.7}
+                  style={[styles.dayCell, { width: cellW }, isSel && { backgroundColor: t.surface }]}
+                >
+                  <Text style={[styles.dayNum, { color: isSel ? t.text : iso < todayISO ? t.textTertiary : t.textSecondary }]}>
+                    {d.getDate()}
+                  </Text>
+                  <Text style={[styles.dayName, { color: isSel ? t.accent : t.textTertiary }]}>{WEEKDAYS[i]}</Text>
+                  <View style={styles.marks}>
+                    {kinds.map((k) => (
+                      <View key={k} style={[styles.mark, { backgroundColor: k === 'garbage' ? t.text : t.accent }]} />
+                    ))}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      />
+
+      {/* That day's bins */}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: H_PAD, paddingBottom: 140 }}>
+        {bins.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: t.text }]}>No bins yet</Text>
+            <Text style={[styles.emptySub, { color: t.textSecondary }]}>Tap + to add your garbage and recycling.</Text>
+          </View>
+        ) : dayBins.length > 0 ? (
+          dayBins.map(({ slot, schedule }, i) => (
+            <TouchableOpacity
+              key={schedule.id}
+              onLongPress={() => binActions(slot, schedule)}
+              delayLongPress={300}
+              activeOpacity={0.7}
+              style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
+            >
+              <View style={[styles.icon, { backgroundColor: t.surface }]}>
+                <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
+              </View>
+              <Text style={[styles.rowLabel, { color: t.text }]}>{KIND_LABEL[schedule.kind]}</Text>
+              {selected === todayISO ? (
+                <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
+                  <View style={[styles.badgeDot, { backgroundColor: t.accent }]} />
+                  <Text style={[styles.badgeText, { color: t.accent }]}>Today</Text>
+                </View>
+              ) : selected === tomorrowISO ? (
+                <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
+                  <Text style={[styles.badgeText, { color: t.accent }]}>Out tonight</Text>
+                </View>
+              ) : (
+                <Text style={[styles.rowRight, { color: t.textTertiary }]}>{schedule.zone}</Text>
+              )}
+            </TouchableOpacity>
+          ))
+        ) : (
+          <>
+            <View style={styles.row}>
+              <View style={[styles.icon, { backgroundColor: t.surface }]}>
+                <Ionicons name="moon-outline" size={18} color={t.textSecondary} />
+              </View>
+              <Text style={[styles.rowLabel, { color: t.textSecondary }]}>No pickup</Text>
+            </View>
+            {bins.map(({ schedule }) => {
+              const next = nextPickup(schedule, addDays(sel, 1));
+              if (!next) return null;
+              return (
+                <TouchableOpacity
+                  key={schedule.id}
+                  onPress={() => select(next)}
+                  activeOpacity={0.7}
+                  style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
+                >
+                  <View style={[styles.icon, { backgroundColor: t.surface }]}>
+                    <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
+                  </View>
+                  <Text style={[styles.rowLabel, { color: t.text }]}>Next {KIND_LABEL[schedule.kind].toLowerCase()}</Text>
+                  <View style={[styles.badge, { backgroundColor: t.surface }]}>
+                    <Text style={[styles.badgeText, { color: t.textSecondary }]}>{dayLabel(next)}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </>
+        )}
+      </ScrollView>
+
+      {/* Floating buttons */}
+      <View style={[styles.dock, { bottom: insets.bottom + 10 }]}>
+        <TouchableOpacity style={[styles.round, { backgroundColor: t.surface }]} onPress={() => router.push('/settings')} activeOpacity={0.8}>
+          <Ionicons name="settings-sharp" size={24} color={t.textSecondary} />
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.plus, { backgroundColor: t.surface }]} onPress={addBin} activeOpacity={0.8}>
+          <Ionicons name="add" size={32} color={t.textSecondary} />
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.round, { backgroundColor: t.surface }]} onPress={() => router.push('/upcoming')} activeOpacity={0.8}>
+          <Ionicons name="calendar-clear-outline" size={23} color={t.textSecondary} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: H_PAD + 6,
+    paddingTop: 36,
+    paddingBottom: 18,
+  },
+  bigDateWrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bigDate: { fontSize: 76, fontWeight: '800', letterSpacing: -3, lineHeight: 84 },
+  dot: { width: 24, height: 24, borderRadius: 12 },
+  dateRight: { alignItems: 'flex-end' },
+  weekday: { fontSize: 20, fontWeight: '600' },
+  monthDay: { fontSize: 20, fontWeight: '600', marginTop: 2 },
+  strip: { flexGrow: 0, marginBottom: 18 },
+  week: { flexDirection: 'row' },
+  dayCell: { alignItems: 'center', paddingVertical: 10, borderRadius: 16 },
+  dayNum: { fontSize: 22, fontWeight: '600' },
+  dayName: { fontSize: 11, fontWeight: '700', marginTop: 4, letterSpacing: 0.4 },
+  marks: { flexDirection: 'row', gap: 3, height: 5, marginTop: 6 },
+  mark: { width: 5, height: 5, borderRadius: 2.5 },
+  empty: { paddingTop: 40, alignItems: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '600' },
+  emptySub: { fontSize: 15, marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 6 },
+  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  iconEmoji: { fontSize: 17 },
+  rowLabel: { flex: 1, fontSize: 19, fontWeight: '600' },
+  rowRight: { fontSize: 17, fontWeight: '500' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  badgeDot: { width: 7, height: 7, borderRadius: 3.5 },
+  badgeText: { fontSize: 15, fontWeight: '600' },
+  dock: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  round: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: 100, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+});

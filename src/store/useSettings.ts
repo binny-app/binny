@@ -26,9 +26,18 @@ export function reminderLabel(r: ReminderTime): string {
   return r.dayOffset === -1 ? `Night before, ${time}` : `Morning of, ${time}`;
 }
 
+/** Short form for pills: "7:00 PM". */
+export function reminderTimeLabel(r: ReminderTime): string {
+  const h = r.hour % 12 === 0 ? 12 : r.hour % 12;
+  return `${h}:00 ${r.hour < 12 ? 'AM' : 'PM'}`;
+}
+
 interface SettingsState {
+  /** First-run onboarding finished (or skipped). */
+  onboarded: boolean;
   remindersOn: boolean;
   reminder: ReminderTime;
+  setOnboarded: (done: boolean) => void;
   setRemindersOn: (on: boolean) => void;
   setReminder: (r: ReminderTime) => void;
 }
@@ -36,8 +45,10 @@ interface SettingsState {
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
+      onboarded: false,
       remindersOn: true,
       reminder: { dayOffset: -1, hour: 19 },
+      setOnboarded: (onboarded) => set({ onboarded }),
       setRemindersOn: (remindersOn) => set({ remindersOn }),
       setReminder: (reminder) => set({ reminder }),
     }),
