@@ -4,7 +4,6 @@ import {
   Alert,
   FlatList,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -16,6 +15,8 @@ import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
+import Animated, { Easing, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight } from 'react-native-reanimated';
 import { useSlots } from '../src/store/useSlots';
 import { overrideKey, useSettings } from '../src/store/useSettings';
 import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
@@ -24,6 +25,8 @@ import { KIND_EMOJI, type Schedule } from '../src/types';
 import { binLabel } from '../src/data/custom';
 
 const H_PAD = 24;
+const PAGE_MS = 320;
+const PAGE_EASE = Easing.out(Easing.cubic);
 const WEEKS_BACK = 2;
 const WEEKS_AHEAD = 26;
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -49,6 +52,7 @@ function Today() {
 
   const todayISO = toISODate(new Date());
   const [selected, setSelected] = useState(todayISO);
+  const [dir, setDir] = useState<1 | -1>(1);
   const weekListRef = useRef<FlatList<Date>>(null);
 
   // Weeks start on Sunday.
@@ -74,12 +78,30 @@ function Today() {
   const tomorrowISO = toISODate(addDays(new Date(), 1));
 
   function select(iso: string) {
+    if (iso === selected) return;
     Haptics.selectionAsync();
+    setDir(iso > selected ? 1 : -1);
     setSelected(iso);
     const d = parseISODate(iso);
     const idx = weeks.findIndex((w) => d >= w && d < addDays(w, 7));
     if (idx >= 0) weekListRef.current?.scrollToIndex({ index: idx, animated: true });
   }
+
+  // Swipe the day's content left/right to move a day at a time (within the week strip's range).
+  const first = toISODate(weeks[0]);
+  const last = toISODate(addDays(weeks[weeks.length - 1], 6));
+  function step(n: 1 | -1) {
+    const next = toISODate(addDays(parseISODate(selected), n));
+    if (next >= first && next <= last) select(next);
+  }
+  const swipe = Gesture.Pan()
+    .runOnJS(true)
+    .activeOffsetX([-20, 20])
+    .failOffsetY([-15, 15])
+    .onEnd((e) => {
+      if (e.translationX < -50 || e.velocityX < -600) step(1);
+      else if (e.translationX > 50 || e.velocityX > 600) step(-1);
+    });
 
   function addBin() {
     if (slots.indexOf(null) === -1) {
@@ -151,15 +173,15 @@ function Today() {
                   activeOpacity={0.7}
                   style={[styles.dayCell, { width: cellW }, isSel && { backgroundColor: t.surface }]}
                 >
-                  <Text style={[styles.dayNum, { color: isSel ? t.text : iso < todayISO ? t.textTertiary : t.textSecondary }]}>
-                    {d.getDate()}
-                  </Text>
-                  <Text style={[styles.dayName, { color: isSel ? t.accent : t.textTertiary }]}>{WEEKDAYS[i]}</Text>
                   <View style={styles.marks}>
                     {kinds.map((k) => (
                       <View key={k} style={[styles.mark, { backgroundColor: k === 'garbage' ? t.text : t.accent }]} />
                     ))}
                   </View>
+                  <Text style={[styles.dayNum, { color: isSel ? t.text : iso < todayISO ? t.textTertiary : t.textSecondary }]}>
+                    {d.getDate()}
+                  </Text>
+                  <Text style={[styles.dayName, { color: isSel ? t.accent : t.textTertiary }]}>{WEEKDAYS[i]}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -168,6 +190,14 @@ function Today() {
       />
 
       {/* That day's bins */}
+      <GestureDetector gesture={swipe}>
+      <View style={styles.dayClip}>
+      <Animated.View
+        key={selected}
+        entering={(dir === 1 ? SlideInRight : SlideInLeft).duration(PAGE_MS).easing(PAGE_EASE)}
+        exiting={(dir === 1 ? SlideOutLeft : SlideOutRight).duration(PAGE_MS).easing(PAGE_EASE)}
+        style={styles.dayPage}
+      >
       <ScrollView contentContainerStyle={{ paddingHorizontal: H_PAD, paddingBottom: 140 }}>
         {bins.length === 0 ? (
           <View style={styles.empty}>
@@ -241,6 +271,9 @@ function Today() {
           </>
         )}
       </ScrollView>
+      </Animated.View>
+      </View>
+      </GestureDetector>
 
       {/* Floating buttons */}
       <View style={[styles.dock, { bottom: insets.bottom + 10 }]}>
@@ -276,11 +309,13 @@ const styles = StyleSheet.create({
   monthDay: { fontSize: 20, fontWeight: '600', marginTop: 2 },
   strip: { flexGrow: 0, marginBottom: 18 },
   week: { flexDirection: 'row' },
+  dayClip: { flex: 1, overflow: 'hidden' },
+  dayPage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   dayCell: { alignItems: 'center', paddingVertical: 10, borderRadius: 16 },
   dayNum: { fontSize: 22, fontWeight: '600' },
   dayName: { fontSize: 11, fontWeight: '700', marginTop: 4, letterSpacing: 0.4 },
-  marks: { flexDirection: 'row', gap: 3, height: 5, marginTop: 6 },
-  mark: { width: 5, height: 5, borderRadius: 2.5 },
+  marks: { flexDirection: 'row', gap: 3, height: 6, marginBottom: 6 },
+  mark: { width: 6, height: 6, borderRadius: 3 },
   empty: { paddingTop: 40, alignItems: 'center' },
   emptyTitle: { fontSize: 18, fontWeight: '600' },
   emptySub: { fontSize: 15, marginTop: 6 },
