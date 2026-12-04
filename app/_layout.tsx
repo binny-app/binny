@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { BinMark } from '../src/components/BinMark';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,6 +11,40 @@ import { rescheduleAll } from '../src/services/reminders';
 import { useTheme } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Same idea as Nudge's: the iOS launch screen hands over to this one, where
+ * the bin grows in (0.88 -> 1 over 0.8 s), holds for 1.2 s, then fades away.
+ */
+function AppSplash({ onDone }: { onDone: () => void }) {
+  const scale = useSharedValue(0.88);
+  const opacity = useSharedValue(0);
+  const fade = useSharedValue(1);
+  const mark = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }));
+  const screen = useAnimatedStyle(() => ({ opacity: fade.value }));
+
+  useEffect(() => {
+    scale.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.ease) });
+    opacity.value = withTiming(1, { duration: 400 });
+    const t = setTimeout(() => {
+      fade.value = withTiming(0, { duration: 250 });
+      setTimeout(onDone, 260);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.splash, screen]}>
+      <Animated.View style={mark}>
+        <BinMark height={100} />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  splash: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
+});
 
 function resync() {
   const { slots } = useSlots.getState();
@@ -32,6 +68,7 @@ function useHydrated() {
 export default function RootLayout() {
   const t = useTheme();
   const ready = useHydrated();
+  const [splashDone, setSplashDone] = useState(false);
   const slots = useSlots((s) => s.slots);
   const remindersOn = useSettings((s) => s.remindersOn);
   const reminder = useSettings((s) => s.reminder);
@@ -68,6 +105,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="upcoming" />
       </Stack>
+      {!splashDone && <AppSplash onDone={() => setSplashDone(true)} />}
     </GestureHandlerRootView>
   );
 }

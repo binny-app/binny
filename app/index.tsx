@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
+  AppState,
   FlatList,
   Platform,
   StyleSheet,
@@ -13,7 +14,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Bell, CalendarDots, Moon, Nut, Plus, Recycle, Trash } from '../src/components/icons';
+import { ArrowLeft, Bell, CalendarDots, Nut, Plus } from '../src/components/icons';
+import { RecycleSolid, TrashCanSolid } from '../src/components/BinIcons';
+import { SymbolView } from 'expo-symbols';
 import { DottedLine } from '../src/components/DottedLine';
 import { buildDay, type DayItem } from '../src/data/day';
 import { RollingText } from '../src/components/RollingText';
@@ -28,6 +31,8 @@ import type { Schedule } from '../src/types';
 import { binLabel, CUSTOM_ID } from '../src/data/custom';
 
 const H_PAD = 24;
+/** Joi's moon purple. */
+const MOON_PURPLE = '#6532FB';
 const PAGE_MS = 320;
 const PAGE_EASE = Easing.out(Easing.cubic);
 const WEEKS_BACK = 2;
@@ -53,8 +58,20 @@ function Today() {
   const custom = useSlots((st) => st.custom);
   const overrides = useSettings((st) => st.overrides);
 
-  const todayISO = toISODate(new Date());
+  // "Today" follows the phone's date, including when the app was left open overnight.
+  const [todayISO, setTodayISO] = useState(() => toISODate(new Date()));
   const [selected, setSelected] = useState(todayISO);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      const now = toISODate(new Date());
+      setTodayISO((prev) => {
+        if (prev !== now) setSelected((cur) => (cur === prev ? now : cur));
+        return now;
+      });
+    });
+    return () => sub.remove();
+  }, []);
   const [dir, setDir] = useState<1 | -1>(1);
   const weekListRef = useRef<FlatList<Date>>(null);
 
@@ -193,6 +210,7 @@ function Today() {
                     {kinds.map((k) => (
                       <View key={k} style={[styles.mark, { backgroundColor: k === 'garbage' ? t.text : t.accent }]} />
                     ))}
+                    {iso === todayISO && <View style={[styles.mark, { backgroundColor: t.danger }]} />}
                   </View>
                   <Text style={[styles.dayNum, { color: isSel ? t.text : iso < todayISO ? t.textTertiary : t.textSecondary }]}>
                     {d.getDate()}
@@ -247,7 +265,7 @@ function Today() {
               .map(({ schedule, next }) => (
                 <View key={schedule.id}>
                   <DottedLine color={t.separator} />
-                  <TimelineRow icon={schedule.kind} title={binLabel(schedule)} right={dayLabel(next)} done onPress={() => select(next)} />
+                  <TimelineRow icon={schedule.kind} title={binLabel(schedule)} right={dayLabel(next)} onPress={() => select(next)} />
                 </View>
               ))}
           </>
@@ -311,8 +329,7 @@ function TimelineRow({ icon, title, right, done, onPress, onLongPress }: {
 }) {
   const t = useTheme();
   const muted = done ? t.textTertiary : undefined;
-  const Icon = icon === 'garbage' ? Trash : icon === 'recycling' ? Recycle : icon === 'bell' ? Bell : Moon;
-  const iconColor = muted ?? (icon === 'recycling' ? t.accent : icon === 'moon' ? t.textSecondary : t.text);
+  const iconColor = muted ?? (icon === 'recycling' ? t.accent : icon === 'moon' ? MOON_PURPLE : t.text);
   return (
     <TouchableOpacity
       disabled={!onPress && !onLongPress}
@@ -323,7 +340,15 @@ function TimelineRow({ icon, title, right, done, onPress, onLongPress }: {
       style={styles.tRow}
     >
       <View style={styles.tIcon}>
-        <Icon size={26} weight={icon === 'moon' ? 'fill' : 'regular'} color={iconColor} />
+        {icon === 'garbage' ? (
+          <TrashCanSolid size={24} color={iconColor} />
+        ) : icon === 'recycling' ? (
+          <RecycleSolid size={24} color={iconColor} />
+        ) : icon === 'moon' ? (
+          <SymbolView name="moon.fill" size={24} tintColor={MOON_PURPLE} type="monochrome" />
+        ) : (
+          <Bell size={26} weight="fill" color={iconColor} />
+        )}
       </View>
       <Text style={[styles.tTitle, { color: muted ?? t.text }]} numberOfLines={1}>{title}</Text>
       {!!right && <Text style={[styles.tRight, { color: t.textTertiary }]}>{right}</Text>}
