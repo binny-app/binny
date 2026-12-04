@@ -241,34 +241,15 @@ function Today() {
             </TouchableOpacity>
           ))
         ) : (
-          <>
-            <View style={styles.row}>
-              <View style={[styles.icon, { backgroundColor: t.surface }]}>
-                <Ionicons name="moon-outline" size={18} color={t.textSecondary} />
-              </View>
-              <Text style={[styles.rowLabel, { color: t.textSecondary }]}>No pickup</Text>
-            </View>
-            {bins.map(({ schedule }) => {
-              const next = nextPickup(schedule, addDays(sel, 1));
-              if (!next) return null;
-              return (
-                <TouchableOpacity
-                  key={schedule.id}
-                  onPress={() => select(next)}
-                  activeOpacity={0.7}
-                  style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
-                >
-                  <View style={[styles.icon, { backgroundColor: t.surface }]}>
-                    <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
-                  </View>
-                  <Text style={[styles.rowLabel, { color: t.text }]}>Next {binLabel(schedule).toLowerCase()}</Text>
-                  <View style={[styles.badge, { backgroundColor: t.surface }]}>
-                    <Text style={[styles.badgeText, { color: t.textSecondary }]}>{dayLabel(next)}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </>
+          <QuietDay
+            selected={selected}
+            todayISO={todayISO}
+            upcoming={bins
+              .map(({ schedule }) => ({ schedule, next: nextPickup(schedule, addDays(sel, 1)) }))
+              .filter((u): u is { schedule: Schedule; next: string } => !!u.next)
+              .sort((a, b) => a.next.localeCompare(b.next))}
+            onJump={select}
+          />
         )}
       </ScrollView>
       </Animated.View>
@@ -291,7 +272,63 @@ function Today() {
   );
 }
 
+/** A day with no pickup: say so plainly, then what's coming up. */
+function QuietDay({ selected, todayISO, upcoming, onJump }: {
+  selected: string;
+  todayISO: string;
+  upcoming: { schedule: Schedule; next: string }[];
+  onJump: (iso: string) => void;
+}) {
+  const t = useTheme();
+  const isToday = selected === todayISO;
+  const day = parseISODate(selected);
+  const headline = isToday
+    ? 'Nothing to put out today.'
+    : `Nothing to put out on ${day.toLocaleDateString(undefined, { weekday: 'long' })}.`;
+
+  const dayAfter = toISODate(addDays(day, 1));
+  const tomorrows = upcoming.filter((u) => u.next === dayAfter).map((u) => binLabel(u.schedule));
+  let sub: string | null = null;
+  let subAccent = false;
+  if (tomorrows.length && isToday) {
+    const names = tomorrows.join(' and ');
+    sub = `${names.charAt(0).toUpperCase()}${names.slice(1).toLowerCase()} ${tomorrows.length > 1 ? 'go' : 'goes'} out tonight.`;
+    subAccent = true;
+  } else if (tomorrows.length) {
+    sub = 'Next pickup is the day after.';
+  } else if (upcoming[0]) {
+    const days = Math.round((parseISODate(upcoming[0].next).getTime() - day.getTime()) / 86400000);
+    sub = `Next pickup in ${days} days.`;
+  }
+
+  return (
+    <View>
+      <Text style={[styles.quietTitle, { color: t.text }]}>{headline}</Text>
+      {sub && <Text style={[styles.quietSub, { color: subAccent ? t.accent : t.textSecondary }]}>{sub}</Text>}
+      {upcoming.length > 0 && <Text style={[styles.section, { color: t.textTertiary }]}>COMING UP</Text>}
+      {upcoming.map(({ schedule, next }, i) => (
+        <TouchableOpacity
+          key={schedule.id}
+          onPress={() => onJump(next)}
+          activeOpacity={0.7}
+          style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }]}
+        >
+          <View style={[styles.icon, { backgroundColor: t.surface }]}>
+            <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
+          </View>
+          <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
+          <Text style={[styles.rowRight, { color: t.textSecondary }]}>{dayLabel(next)}</Text>
+          <Ionicons name="chevron-forward" size={16} color={t.textTertiary} style={{ marginLeft: 6 }} />
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  quietTitle: { fontSize: 26, fontWeight: '700', letterSpacing: -0.4, marginTop: 6, paddingHorizontal: 6 },
+  quietSub: { fontSize: 17, fontWeight: '500', marginTop: 6, paddingHorizontal: 6 },
+  section: { fontSize: 13, fontWeight: '600', letterSpacing: 0.6, marginTop: 30, marginBottom: 2, paddingHorizontal: 6 },
   flex: { flex: 1 },
   dateRow: {
     flexDirection: 'row',
