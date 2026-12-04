@@ -167,7 +167,7 @@ function Today() {
         <View style={styles.bigDateWrap}>
           <RollingText text={String(sel.getDate()).padStart(2, '0')} style={[styles.bigDate, { color: t.text }]} distance={40} />
           {selected === todayISO && (
-            <Animated.View entering={ZoomIn.duration(260)} exiting={ZoomOut.duration(200)} style={[styles.dot, { backgroundColor: t.accent }]} />
+            <Animated.View entering={ZoomIn.duration(260)} exiting={ZoomOut.duration(200)} style={[styles.dot, { backgroundColor: t.danger }]} />
           )}
         </View>
         <View style={styles.dateRight}>
@@ -208,14 +208,14 @@ function Today() {
                 >
                   <View style={styles.marks}>
                     {kinds.map((k) => (
-                      <View key={k} style={[styles.mark, { backgroundColor: k === 'garbage' ? t.text : t.accent }]} />
+                      <View key={k} style={[styles.mark, { backgroundColor: k === 'garbage' ? t.garbage : t.recycling }]} />
                     ))}
                     {iso === todayISO && <View style={[styles.mark, { backgroundColor: t.danger }]} />}
                   </View>
                   <Text style={[styles.dayNum, { color: isSel ? t.text : iso < todayISO ? t.textTertiary : t.textSecondary }]}>
                     {d.getDate()}
                   </Text>
-                  <Text style={[styles.dayName, { color: isSel ? t.accent : t.textTertiary }]}>{WEEKDAYS[i]}</Text>
+                  <Text style={[styles.dayName, { color: isSel ? t.danger : t.textTertiary }]}>{WEEKDAYS[i]}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -246,7 +246,7 @@ function Today() {
                 icon={item.kind === 'headsup' ? 'bell' : item.schedule.kind}
                 title={itemTitle(item)}
                 right={item.right}
-                done={item.done}
+                done={selected < todayISO}
                 onPress={item.pickup >= todayISO ? () => router.push({ pathname: '/pickup', params: { id: item.schedule.id, date: item.pickup } }) : undefined}
                 onLongPress={() => {
                   const b = bins.find((x) => x.schedule.id === item.schedule.id);
@@ -257,7 +257,7 @@ function Today() {
           ))
         ) : (
           <>
-            <TimelineRow icon="moon" title="No pickup" right="" done />
+            <TimelineRow icon="moon" title="No pickup" right="" done={selected < todayISO} />
             {bins
               .map(({ schedule }) => ({ schedule, next: nextPickup(schedule, addDays(sel, 1)) }))
               .filter((u): u is { schedule: Schedule; next: string } => !!u.next)
@@ -265,7 +265,7 @@ function Today() {
               .map(({ schedule, next }) => (
                 <View key={schedule.id}>
                   <DottedLine color={t.separator} />
-                  <TimelineRow icon={schedule.kind} title={binLabel(schedule)} right={dayLabel(next)} onPress={() => select(next)} />
+                  <TimelineRow icon={schedule.kind} title={binLabel(schedule)} right={dayLabel(next)} done={selected < todayISO} onPress={() => select(next)} />
                 </View>
               ))}
           </>
@@ -318,7 +318,7 @@ function itemTitle(item: DayItem): string {
   return `Put ${label.toLowerCase()} out`;
 }
 
-/** Joi-style row: plain icon, title, grey time on the right; greyed when done. */
+/** Joi-style row: plain icon, title, grey time on the right; all grey on past days. */
 function TimelineRow({ icon, title, right, done, onPress, onLongPress }: {
   icon: 'garbage' | 'recycling' | 'bell' | 'moon';
   title: string;
@@ -329,7 +329,7 @@ function TimelineRow({ icon, title, right, done, onPress, onLongPress }: {
 }) {
   const t = useTheme();
   const muted = done ? t.textTertiary : undefined;
-  const iconColor = muted ?? (icon === 'recycling' ? t.accent : icon === 'moon' ? MOON_PURPLE : t.text);
+  const iconColor = muted ?? (icon === 'recycling' ? t.recycling : icon === 'moon' ? MOON_PURPLE : icon === 'garbage' ? t.garbage : t.text);
   return (
     <TouchableOpacity
       disabled={!onPress && !onLongPress}
@@ -345,7 +345,7 @@ function TimelineRow({ icon, title, right, done, onPress, onLongPress }: {
         ) : icon === 'recycling' ? (
           <RecycleSolid size={24} color={iconColor} />
         ) : icon === 'moon' ? (
-          <SymbolView name="moon.fill" size={24} tintColor={MOON_PURPLE} type="monochrome" />
+          <SymbolView name="moon.fill" size={24} tintColor={iconColor} type="monochrome" />
         ) : (
           <Bell size={26} weight="fill" color={iconColor} />
         )}

@@ -42,7 +42,7 @@ export default function Upcoming() {
               <View style={styles.dayHead}>
                 <Text style={[styles.dayNum, { color: t.text }]}>{String(date.getDate()).padStart(2, '0')}</Text>
                 <View>
-                  <Text style={[styles.dayName, { color: d === today ? t.accent : t.textSecondary }]}>{dayLabel(d)}</Text>
+                  <Text style={[styles.dayName, { color: d === today ? t.danger : t.textSecondary }]}>{dayLabel(d)}</Text>
                   <Text style={[styles.month, { color: t.textTertiary }]}>{date.toLocaleDateString(undefined, { month: 'long' })}</Text>
                 </View>
               </View>

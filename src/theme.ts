@@ -25,6 +25,9 @@ export interface Theme {
   danger: string;
   /** Blue text links. */
   link: string;
+  /** Bin colours: garbage yellow (Joi's sun), recycling blue (blue bins). Green is kept for organics. */
+  garbage: string;
+  recycling: string;
 }
 
 const ACCENT = '#2FB36B';
@@ -45,6 +48,8 @@ const dark: Theme = {
   accentSoft: 'rgba(47,179,107,0.18)',
   danger: '#FF6B5E',
   link: '#0A84FF',
+  garbage: '#F0C90A',
+  recycling: '#3B9CFF',
 };
 
 const light: Theme = {
@@ -63,6 +68,8 @@ const light: Theme = {
   accentSoft: 'rgba(47,179,107,0.14)',
   danger: '#D93B2B',
   link: '#007AFF',
+  garbage: '#D4A600',
+  recycling: '#1A6FE0',
 };
 
 export function useTheme(): Theme {
