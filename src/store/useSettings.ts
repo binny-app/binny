@@ -2,34 +2,36 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-/** When the reminder fires, relative to pickup day. */
+/** When a reminder fires, relative to pickup day. */
 export interface ReminderTime {
-  /** -1 = the evening before, 0 = the morning of. */
-  dayOffset: -1 | 0;
-  /** Local hour, 0-23. */
+  /** 0 = day of, -1 = night before, -2 / -3 / -7 = days before (per-date only). */
+  dayOffset: number;
+  /** Local time. */
   hour: number;
+  minute: number;
 }
 
-export const REMINDER_OPTIONS: ReminderTime[] = [
-  { dayOffset: -1, hour: 17 },
-  { dayOffset: -1, hour: 18 },
-  { dayOffset: -1, hour: 19 },
-  { dayOffset: -1, hour: 20 },
-  { dayOffset: -1, hour: 21 },
-  { dayOffset: 0, hour: 6 },
-  { dayOffset: 0, hour: 7 },
-];
+/** A change for one pickup: its own time, or no reminder at all. */
+export type ReminderOverride = ReminderTime | 'off';
 
+/** Key for one bin on one date. */
+export const overrideKey = (scheduleId: string, date: string) => `${scheduleId}|${date}`;
+
+export function timeLabel(r: { hour: number; minute: number }): string {
+  const h = r.hour % 12 === 0 ? 12 : r.hour % 12;
+  return `${h}:${String(r.minute).padStart(2, '0')} ${r.hour < 12 ? 'AM' : 'PM'}`;
+}
+
+export function offsetLabel(dayOffset: number): string {
+  if (dayOffset === 0) return 'Day of';
+  if (dayOffset === -1) return 'Night before';
+  if (dayOffset === -7) return 'A week before';
+  return `${-dayOffset} days before`;
+}
+
+/** "Night before, 9:00 PM". */
 export function reminderLabel(r: ReminderTime): string {
-  const h = r.hour % 12 === 0 ? 12 : r.hour % 12;
-  const time = `${h}:00 ${r.hour < 12 ? 'AM' : 'PM'}`;
-  return r.dayOffset === -1 ? `Night before, ${time}` : `Morning of, ${time}`;
-}
-
-/** Short form for pills: "7:00 PM". */
-export function reminderTimeLabel(r: ReminderTime): string {
-  const h = r.hour % 12 === 0 ? 12 : r.hour % 12;
-  return `${h}:00 ${r.hour < 12 ? 'AM' : 'PM'}`;
+  return `${offsetLabel(r.dayOffset)}, ${timeLabel(r)}`;
 }
 
 interface SettingsState {
@@ -37,9 +39,13 @@ interface SettingsState {
   onboarded: boolean;
   remindersOn: boolean;
   reminder: ReminderTime;
+  /** Per-pickup changes, keyed by overrideKey(). */
+  overrides: Record<string, ReminderOverride>;
   setOnboarded: (done: boolean) => void;
   setRemindersOn: (on: boolean) => void;
   setReminder: (r: ReminderTime) => void;
+  /** Pass null to go back to the usual reminder. */
+  setOverride: (key: string, o: ReminderOverride | null) => void;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -47,11 +53,29 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       onboarded: false,
       remindersOn: true,
-      reminder: { dayOffset: -1, hour: 19 },
+      reminder: { dayOffset: -1, hour: 19, minute: 0 },
+      overrides: {},
       setOnboarded: (onboarded) => set({ onboarded }),
       setRemindersOn: (remindersOn) => set({ remindersOn }),
       setReminder: (reminder) => set({ reminder }),
+      setOverride: (key, o) =>
+        set((s) => {
+          const overrides = { ...s.overrides };
+          if (o === null) delete overrides[key];
+          else overrides[key] = o;
+          return { overrides };
+        }),
     }),
-    { name: '@binny_settings', storage: createJSONStorage(() => AsyncStorage) }
+    {
+      name: '@binny_settings',
+      storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // v0 had no minutes and no per-date changes.
+      migrate: (old: any) => ({
+        ...old,
+        reminder: { minute: 0, ...(old?.reminder ?? { dayOffset: -1, hour: 19 }) },
+        overrides: old?.overrides ?? {},
+      }),
+    }
   )
 );

@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { getSchedule, parseISODate } from '../data/schedules';
-import type { ReminderTime } from '../store/useSettings';
+import { overrideKey, type ReminderOverride, type ReminderTime } from '../store/useSettings';
+import { binLabel } from '../data/custom';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -29,7 +30,8 @@ export async function ensurePermission(): Promise<boolean> {
 export async function rescheduleAll(
   slotIds: (string | null)[],
   remindersOn: boolean,
-  reminder: ReminderTime
+  reminder: ReminderTime,
+  overrides: Record<string, ReminderOverride> = {}
 ): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!remindersOn) return;
@@ -40,17 +42,25 @@ export async function rescheduleAll(
   for (const id of new Set(slotIds.filter(Boolean) as string[])) {
     const s = getSchedule(id);
     if (!s) continue;
-    const label = s.kind === 'garbage' ? 'Garbage' : 'Recycling';
+    const label = binLabel(s);
+    const lower = label.toLowerCase();
     for (const day of s.dates) {
+      const o = overrides[overrideKey(id, day)];
+      if (o === 'off') continue;
+      const r = o ?? reminder;
+      const pickup = parseISODate(day);
       const at = parseISODate(day);
-      at.setDate(at.getDate() + reminder.dayOffset);
-      at.setHours(reminder.hour, 0, 0, 0);
+      at.setDate(at.getDate() + r.dayOffset);
+      at.setHours(r.hour, r.minute ?? 0, 0, 0);
       if (at.getTime() <= now) continue;
-      upcoming.push(
-        reminder.dayOffset === -1
-          ? { at, title: `${label} day tomorrow`, body: `Put your ${label.toLowerCase()} bin out tonight.` }
-          : { at, title: `${label} day today`, body: `Put your ${label.toLowerCase()} bin out this morning.` }
-      );
+      const when = pickup.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+      if (r.dayOffset === 0) {
+        upcoming.push({ at, title: `${label} day today`, body: `Time to put your ${lower} bin out.` });
+      } else if (r.dayOffset === -1) {
+        upcoming.push({ at, title: `${label} day tomorrow`, body: `Put your ${lower} bin out tonight.` });
+      } else {
+        upcoming.push({ at, title: `${label} day is ${pickup.toLocaleDateString(undefined, { weekday: 'long' })}`, body: `Heads up: pickup is ${when}.` });
+      }
     }
   }
 

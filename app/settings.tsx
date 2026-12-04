@@ -20,7 +20,7 @@ import * as Notifications from 'expo-notifications';
 import { TopBar } from '../src/components/ui';
 import { getSchedule } from '../src/data/schedules';
 import { useSlots } from '../src/store/useSlots';
-import { REMINDER_OPTIONS, reminderLabel, useSettings } from '../src/store/useSettings';
+import { reminderLabel, useSettings } from '../src/store/useSettings';
 import { ensurePermission } from '../src/services/reminders';
 import { useTheme, type Theme } from '../src/theme';
 import { KIND_EMOJI, type Schedule } from '../src/types';
@@ -109,7 +109,7 @@ export default function Settings() {
           style={[s.row, !remindersOn && { opacity: 0.4 }]}
           disabled={!remindersOn}
           activeOpacity={0.7}
-          onPress={() => sheet('Remind me', REMINDER_OPTIONS.map(reminderLabel), (i) => setReminder(REMINDER_OPTIONS[i]))}
+          onPress={() => router.push('/reminder')}
         >
           <Text style={s.label}>Remind me</Text>
           <View style={s.pill}><Text style={s.pillText}>{reminderLabel(reminder)}</Text></View>

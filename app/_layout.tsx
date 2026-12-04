@@ -12,8 +12,8 @@ SplashScreen.preventAutoHideAsync();
 
 function resync() {
   const { slots } = useSlots.getState();
-  const { remindersOn, reminder } = useSettings.getState();
-  rescheduleAll(slots, remindersOn, reminder).catch(() => {});
+  const { remindersOn, reminder, overrides } = useSettings.getState();
+  rescheduleAll(slots, remindersOn, reminder, overrides).catch(() => {});
 }
 
 /** True once both saved stores are loaded, so returning users never see onboarding flash. */
@@ -35,6 +35,8 @@ export default function RootLayout() {
   const slots = useSlots((s) => s.slots);
   const remindersOn = useSettings((s) => s.remindersOn);
   const reminder = useSettings((s) => s.reminder);
+  const overrides = useSettings((s) => s.overrides);
+  const custom = useSlots((s) => s.custom);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -43,7 +45,7 @@ export default function RootLayout() {
   // Keep reminders in sync with the bins and settings, and top them up on every foreground.
   useEffect(() => {
     if (ready) resync();
-  }, [ready, slots, remindersOn, reminder]);
+  }, [ready, slots, custom, remindersOn, reminder, overrides]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -61,6 +63,8 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="areas" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="reminder" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="pickup" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
         <Stack.Screen name="upcoming" />
       </Stack>

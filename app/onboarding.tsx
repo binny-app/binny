@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppMark, BigButton, InlineIcon, Link, StepScreen, ValueRow } from '../src/components/ui';
+import { AppMark, BigButton, InlineIcon, Link, StepScreen } from '../src/components/ui';
 import { AddressPicker, type AddressChoice } from '../src/components/AddressPicker';
 import { CustomPickupForm, isCompleteCustom } from '../src/components/CustomPickupForm';
 import { CUSTOM_ID, type CustomPickup } from '../src/data/custom';
 import { addBins, useSlots } from '../src/store/useSlots';
-import { REMINDER_OPTIONS, reminderLabel, reminderTimeLabel, useSettings } from '../src/store/useSettings';
+import { useSettings } from '../src/store/useSettings';
+import { ReminderPicker } from '../src/components/ReminderPicker';
 import { ensurePermission } from '../src/services/reminders';
 import { useTheme } from '../src/theme';
 
@@ -60,22 +61,6 @@ export default function Onboarding() {
     }
     setOnboarded(true);
     router.replace('/');
-  }
-
-  function pickReminder() {
-    const labels = REMINDER_OPTIONS.map(reminderLabel);
-    const pick = (i: number) => setReminder(REMINDER_OPTIONS[i]);
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['Cancel', ...labels], cancelButtonIndex: 0, title: 'Remind me' },
-        (i) => i > 0 && pick(i - 1)
-      );
-    } else {
-      Alert.alert('Remind me', undefined, [
-        ...labels.map((text, i) => ({ text, onPress: () => pick(i) })),
-        { text: 'Cancel', style: 'cancel' as const },
-      ]);
-    }
   }
 
   const status = <StatusBar style={t.dark ? 'light' : 'dark'} />;
@@ -158,12 +143,8 @@ export default function Onboarding() {
           title={<Text>When should we <InlineIcon name="alarm-outline" /> remind you?</Text>}
           button={<BigButton label="Continue" onPress={() => nextAfter('reminder')} />}
         >
-          <View style={{ marginTop: 24 }}>
-            <ValueRow
-              label={reminder.dayOffset === -1 ? 'Night before' : 'Morning of'}
-              value={reminderTimeLabel(reminder)}
-              onPress={pickReminder}
-            />
+          <View style={{ marginTop: 10 }}>
+            <ReminderPicker value={reminder} onChange={setReminder} />
           </View>
         </StepScreen>
       );

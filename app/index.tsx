@@ -17,7 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSlots } from '../src/store/useSlots';
-import { useSettings } from '../src/store/useSettings';
+import { overrideKey, useSettings } from '../src/store/useSettings';
 import { dayLabel, getSchedule, nextPickup, parseISODate, toISODate } from '../src/data/schedules';
 import { useTheme } from '../src/theme';
 import { KIND_EMOJI, type Schedule } from '../src/types';
@@ -45,6 +45,7 @@ function Today() {
   const { width } = useWindowDimensions();
   const { slots, removeSlot } = useSlots();
   const custom = useSlots((st) => st.custom);
+  const overrides = useSettings((st) => st.overrides);
 
   const todayISO = toISODate(new Date());
   const [selected, setSelected] = useState(todayISO);
@@ -177,6 +178,7 @@ function Today() {
           dayBins.map(({ slot, schedule }, i) => (
             <TouchableOpacity
               key={schedule.id}
+              onPress={() => selected >= todayISO && router.push({ pathname: '/pickup', params: { id: schedule.id, date: selected } })}
               onLongPress={() => binActions(slot, schedule)}
               delayLongPress={300}
               activeOpacity={0.7}
@@ -186,6 +188,14 @@ function Today() {
                 <Text style={styles.iconEmoji}>{KIND_EMOJI[schedule.kind]}</Text>
               </View>
               <Text style={[styles.rowLabel, { color: t.text }]}>{binLabel(schedule)}</Text>
+              {overrides[overrideKey(schedule.id, selected)] && (
+                <Ionicons
+                  name={overrides[overrideKey(schedule.id, selected)] === 'off' ? 'notifications-off-outline' : 'notifications-outline'}
+                  size={16}
+                  color={t.textSecondary}
+                  style={{ marginRight: 8 }}
+                />
+              )}
               {selected === todayISO ? (
                 <View style={[styles.badge, { backgroundColor: t.accentSoft }]}>
                   <View style={[styles.badgeDot, { backgroundColor: t.accent }]} />
